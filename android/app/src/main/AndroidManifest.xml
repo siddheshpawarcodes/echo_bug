@@ -17,6 +17,10 @@
     <!-- Live microphone capture for the Record tab. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
+    <!-- Lets Batch/Dataset Batch post a "job complete" notification on Android
+         13+, where notifications are opt-in at runtime (see notification_service.dart). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="EchoBug"
         android:name="${applicationName}"

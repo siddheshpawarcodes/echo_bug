@@ -15,5 +15,6 @@ abstract class HistoryEntry with _$HistoryEntry {
     required String profileName,
     required Duration processingTime,
     required JobStatus status,
+    String? label,
   }) = _HistoryEntry;
 }

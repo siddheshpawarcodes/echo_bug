@@ -11,6 +11,7 @@ class SettingsModel extends HiveObject {
     required this.themeMode,
     required this.autoOpenOutputFolder,
     required this.loggingEnabled,
+    this.hasSeenOnboarding = false,
   });
 
   @HiveField(0)
@@ -23,4 +24,6 @@ class SettingsModel extends HiveObject {
   bool autoOpenOutputFolder;
   @HiveField(4)
   bool loggingEnabled;
+  @HiveField(5)
+  bool hasSeenOnboarding;
 }

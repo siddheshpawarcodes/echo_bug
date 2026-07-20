@@ -23,12 +23,17 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   final _player = AudioPlayer();
+  final _searchController = TextEditingController();
   String? _playingId;
   String _statusFilter = 'All';
+  String _query = '';
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
 
   @override
   void dispose() {
     _player.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -51,21 +56,37 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final historyAsync = ref.watch(historyProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Library'),
-        actions: [
-          historyAsync.maybeWhen(
-            data: (items) => items.isEmpty
-                ? const SizedBox.shrink()
-                : IconButton(
-                    tooltip: 'Clear history',
-                    icon: const Icon(Icons.delete_sweep_outlined),
-                    onPressed: () => _confirmClear(context, ref),
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
-          const ThemeToggleButton(),
-          const SizedBox(width: Spacing.xs),
-        ],
+        title: _selecting ? Text('${_selectedIds.length} selected') : const Text('Library'),
+        leading: _selecting
+            ? IconButton(
+                tooltip: 'Cancel selection',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: _exitSelection,
+              )
+            : null,
+        actions: _selecting
+            ? [
+                IconButton(
+                  tooltip: 'Delete selected',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: _selectedIds.isEmpty ? null : () => _confirmBulkDelete(context, ref),
+                ),
+                const SizedBox(width: Spacing.xs),
+              ]
+            : [
+                historyAsync.maybeWhen(
+                  data: (items) => items.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: 'Clear history',
+                          icon: const Icon(Icons.delete_sweep_outlined),
+                          onPressed: () => _confirmClear(context, ref),
+                        ),
+                  orElse: () => const SizedBox.shrink(),
+                ),
+                const ThemeToggleButton(),
+                const SizedBox(width: Spacing.xs),
+              ],
       ),
       body: historyAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -74,10 +95,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           if (items.isEmpty) {
             return const Center(child: Text('No processing history yet.'));
           }
+          final query = _query.trim().toLowerCase();
           final filtered = items.where((e) {
-            if (_statusFilter == 'Success') return e.status == JobStatus.success;
-            if (_statusFilter == 'Failed') return e.status == JobStatus.failed;
-            return true;
+            if (_statusFilter == 'Success' && e.status != JobStatus.success) return false;
+            if (_statusFilter == 'Failed' && e.status != JobStatus.failed) return false;
+            if (query.isEmpty) return true;
+            return p.basename(e.outputPath).toLowerCase().contains(query) ||
+                e.profileName.toLowerCase().contains(query) ||
+                (e.label?.toLowerCase().contains(query) ?? false);
           }).toList();
           final now = DateTime.now();
           final today = filtered.where((e) => _isSameDay(e.date, now)).toList();
@@ -88,6 +113,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             // so the last card isn't covered by the shell's center RecordFab.
             padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 100),
             children: [
+              _searchField(),
+              const SizedBox(height: Spacing.sm),
               _statusChips(),
               const SizedBox(height: Spacing.md),
               if (today.isEmpty && earlier.isEmpty)
@@ -105,6 +132,68 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   bool _isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  void _enterSelection(String id) => setState(() {
+        _selecting = true;
+        _selectedIds
+          ..clear()
+          ..add(id);
+      });
+
+  void _toggleSelection(String id) => setState(() {
+        if (_selectedIds.contains(id)) {
+          _selectedIds.remove(id);
+          if (_selectedIds.isEmpty) _selecting = false;
+        } else {
+          _selectedIds.add(id);
+        }
+      });
+
+  void _exitSelection() => setState(() {
+        _selecting = false;
+        _selectedIds.clear();
+      });
+
+  Future<void> _confirmBulkDelete(BuildContext context, WidgetRef ref) async {
+    final count = _selectedIds.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete $count ${count == 1 ? 'entry' : 'entries'}?'),
+        content: const Text('This removes the selected history entries. Exported files are not deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok ?? false) {
+      await ref.read(historyRepositoryProvider).removeMany(List.of(_selectedIds));
+      _exitSelection();
+    }
+  }
+
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search library',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                tooltip: 'Clear search',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              ),
+      ),
+      onChanged: (value) => setState(() => _query = value),
+    );
+  }
 
   Widget _statusChips() {
     return SizedBox(
@@ -139,6 +228,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             entry: e,
             playing: _playingId == e.id,
             onTogglePlay: () => _togglePlay(e),
+            selecting: _selecting,
+            selected: _selectedIds.contains(e.id),
+            onSelectToggle: () => _toggleSelection(e.id),
+            onLongPress: () => _enterSelection(e.id),
           ),
           const SizedBox(height: Spacing.sm),
         ],
@@ -162,100 +255,143 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _LibraryTile extends ConsumerWidget {
-  const _LibraryTile({required this.entry, required this.playing, required this.onTogglePlay});
+  const _LibraryTile({
+    required this.entry,
+    required this.playing,
+    required this.onTogglePlay,
+    required this.selecting,
+    required this.selected,
+    required this.onSelectToggle,
+    required this.onLongPress,
+  });
 
   final HistoryEntry entry;
   final bool playing;
   final VoidCallback onTogglePlay;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback onSelectToggle;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final success = entry.status == JobStatus.success;
     final statusColor = success ? context.appColors.success : Theme.of(context).colorScheme.error;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm + 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: Theme.of(context).cardTheme.color,
-        border: Border.all(color: context.appColors.border),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20),
-            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-            padding: EdgeInsets.zero,
-            style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary, shape: const CircleBorder()),
-            onPressed: success ? onTogglePlay : null,
+    final displayName = entry.label ?? p.basename(entry.outputPath);
+    return GestureDetector(
+      onTap: selecting ? onSelectToggle : null,
+      onLongPress: selecting ? null : onLongPress,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm + 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: selected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: .10)
+              : Theme.of(context).cardTheme.color,
+          border: Border.all(
+            color: selected ? Theme.of(context).colorScheme.primary : context.appColors.border,
+            width: selected ? 1.5 : 1,
           ),
-          const SizedBox(width: Spacing.sm),
-          SizedBox(
-            width: 36,
-            height: 32,
-            child: EqualizerBars(active: playing, barCount: 9, height: 32, barWidth: 3, gap: 1, color: statusColor),
-          ),
-          const SizedBox(width: Spacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p.basename(entry.outputPath),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: appMono(context, fontSize: 13),
+        ),
+        child: Row(
+          children: [
+            if (selecting)
+              Padding(
+                padding: const EdgeInsets.only(right: Spacing.sm),
+                child: Checkbox(value: selected, onChanged: (_) => onSelectToggle()),
+              )
+            else
+              IconButton(
+                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary, shape: const CircleBorder()),
+                onPressed: success ? onTogglePlay : null,
+              ),
+            const SizedBox(width: Spacing.sm),
+            SizedBox(
+              width: 36,
+              height: 32,
+              child: EqualizerBars(active: playing, barCount: 9, height: 32, barWidth: 3, gap: 1, color: statusColor),
+            ),
+            const SizedBox(width: Spacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appMono(context, fontSize: 13),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          success ? 'Done' : 'Failed',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                        ),
+                      ),
+                      const SizedBox(width: Spacing.sm),
+                      Expanded(
+                        child: Text(
+                          '${entry.profileName} · ${entry.processingTime.inSeconds}s',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appMono(context, fontSize: 12, color: context.appColors.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (!selecting) ...[
+              if (success) ...[
+                IconButton(
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.ios_share_rounded, size: 17),
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      shape: const CircleBorder()),
+                  onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(entry.outputPath)])),
                 ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        success ? 'Done' : 'Failed',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
-                      ),
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    Expanded(
-                      child: Text(
-                        '${entry.profileName} · ${entry.processingTime.inSeconds}s',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: appMono(context, fontSize: 12, color: context.appColors.textSecondary),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Open',
+                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      shape: const CircleBorder()),
+                  onPressed: () => _open(context, ref),
                 ),
+                const SizedBox(width: 4),
               ],
-            ),
-          ),
-          if (success) ...[
-            IconButton(
-              tooltip: 'Share',
-              icon: const Icon(Icons.ios_share_rounded, size: 17),
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-              padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest, shape: const CircleBorder()),
-              onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(entry.outputPath)])),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Open',
-              icon: const Icon(Icons.open_in_new_rounded, size: 17),
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-              padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest, shape: const CircleBorder()),
-              onPressed: () => _open(context, ref),
-            ),
+              IconButton(
+                tooltip: 'More',
+                icon: const Icon(Icons.more_vert_rounded, size: 18),
+                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    shape: const CircleBorder()),
+                onPressed: () => _openMenu(context, ref),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -268,4 +404,71 @@ class _LibraryTile extends ConsumerWidget {
       );
     }
   }
+
+  void _openMenu(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Rename'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _rename(context, ref);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded),
+              title: const Text('Delete'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                final confirmed = await _confirmDelete(context);
+                if (confirmed ?? false) {
+                  await ref.read(historyRepositoryProvider).remove(entry.id);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rename(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController(text: entry.label ?? p.basename(entry.outputPath));
+    final newLabel = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename entry'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newLabel == null) return;
+    final trimmed = newLabel.trim();
+    await ref.read(historyRepositoryProvider).rename(entry.id, trimmed.isEmpty ? null : trimmed);
+  }
+
+  Future<bool?> _confirmDelete(BuildContext context) => showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delete entry?'),
+          content: const Text('This removes the history entry. The exported file is not deleted.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          ],
+        ),
+      );
 }

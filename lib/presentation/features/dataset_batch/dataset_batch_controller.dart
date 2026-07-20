@@ -88,6 +88,7 @@ class DatasetBatchController extends Notifier<DatasetBatchState> {
       ..start();
 
     state = state.copyWith(running: true, progress: null, elapsed: Duration.zero);
+    unawaited(ref.read(notificationServiceProvider).requestPermission());
 
     final stream = ref.read(processDatasetUseCaseProvider).call(
           config,
@@ -103,12 +104,28 @@ class DatasetBatchController extends Notifier<DatasetBatchState> {
       onDone: () {
         _stopwatch.stop();
         state = state.copyWith(running: false, elapsed: _stopwatch.elapsed);
+        _notifyResult();
       },
       onError: (_) {
         _stopwatch.stop();
         state = state.copyWith(running: false, elapsed: _stopwatch.elapsed);
       },
     );
+  }
+
+  void _notifyResult() {
+    final pr = state.progress;
+    if (pr == null) return;
+    final body = pr.cancelled
+        ? 'Cancelled after ${pr.processedFiles} of ${pr.totalFiles} files.'
+        : '${pr.successfulFiles} succeeded'
+            '${pr.failedFiles > 0 ? ', ${pr.failedFiles} failed' : ''}'
+            '${pr.skippedFiles > 0 ? ', ${pr.skippedFiles} skipped' : ''}.';
+    unawaited(ref.read(notificationServiceProvider).notifyJobResult(
+          id: 'dataset-batch'.hashCode,
+          title: pr.cancelled ? 'Dataset processing cancelled' : 'Dataset processing complete',
+          body: body,
+        ));
   }
 
   /// Requests cancellation; the in-flight file finishes before the run stops.

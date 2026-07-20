@@ -13,6 +13,7 @@ class HistoryModel extends HiveObject {
     required this.profileName,
     required this.processingMillis,
     required this.status,
+    this.label,
   });
 
   @HiveField(0)
@@ -29,4 +30,6 @@ class HistoryModel extends HiveObject {
   int processingMillis;
   @HiveField(6)
   int status; // JobStatus.index
+  @HiveField(7)
+  String? label;
 }

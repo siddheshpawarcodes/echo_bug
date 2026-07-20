@@ -97,6 +97,14 @@ class SettingsScreen extends ConsumerWidget {
                 value: s.loggingEnabled,
                 onChanged: (v) => _update(ref, s.copyWith(loggingEnabled: v)),
               ),
+              _divider(context),
+              _row(
+                context,
+                icon: Icons.explore_outlined,
+                title: 'Show app walkthrough',
+                subtitle: 'Replay the first-run introduction',
+                onTap: () => context.push(Routes.onboarding),
+              ),
             ]),
             _sectionLabel(context, 'Storage'),
             _card(context, [

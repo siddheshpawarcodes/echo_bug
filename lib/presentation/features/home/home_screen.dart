@@ -19,6 +19,8 @@ import '../../router/app_router.dart';
 import '../../shared/equalizer_bars.dart';
 import '../../shared/theme_toggle_button.dart';
 import '../../shared/user_avatar.dart';
+import '../batch/batch_controller.dart';
+import '../dataset_batch/dataset_batch_controller.dart';
 import '../processing/processing_screen.dart';
 import 'home_controller.dart';
 
@@ -72,6 +74,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             _topRow(user),
             const SizedBox(height: Spacing.md),
+            _runningJobBanner(),
             profilesAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: Spacing.lg),
@@ -272,6 +275,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _apply(HomeState home, BackgroundProfile? profile) {
     if (home.file == null || profile == null) return;
     context.push(Routes.processing, extra: ApplyArgs(source: home.file!, profile: profile));
+  }
+
+  Widget _runningJobBanner() {
+    final batch = ref.watch(batchControllerProvider);
+    final dataset = ref.watch(datasetBatchControllerProvider);
+    if (!batch.running && !dataset.running) return const SizedBox.shrink();
+
+    final label = batch.running && dataset.running
+        ? 'Batch and dataset jobs running'
+        : batch.running
+            ? 'Batch processing running'
+            : 'Dataset processing running';
+    final route = batch.running ? Routes.batch : Routes.datasetBatch;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Spacing.md),
+      child: Material(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => context.push(route),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm + 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                ),
+                const SizedBox(width: Spacing.sm),
+                Expanded(
+                  child: Text(label,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                ),
+                Icon(Icons.arrow_forward_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _quickActionsRow(BuildContext context) {

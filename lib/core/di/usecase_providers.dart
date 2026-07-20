@@ -16,6 +16,7 @@ import '../../services/audio/ffmpeg_audio_processor.dart';
 import '../../services/audio/record_audio_recorder.dart';
 import '../../services/dataset/dataset_file_scanner.dart';
 import '../../services/dataset/mirrored_output_file_system.dart';
+import '../../services/notifications/notification_service.dart';
 import '../../services/profile/profile_transfer_service.dart';
 import '../../services/filesystem/file_pick_service.dart';
 import '../../services/filesystem/file_system_service.dart';
@@ -57,6 +58,13 @@ final microphonePermissionServiceProvider = Provider<MicrophonePermissionService
 
 final maintenanceServiceProvider = Provider<MaintenanceService>(
   (ref) => MaintenanceService(ref.watch(appBoxesProvider)),
+);
+
+/// Posts "job complete" notifications for Batch/Dataset Batch runs. A single
+/// instance for the app's lifetime since the plugin channel is itself a
+/// singleton.
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => NotificationService(),
 );
 
 // --- Processing use cases (SRS §7.2) ---

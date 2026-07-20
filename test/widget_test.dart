@@ -31,6 +31,18 @@ void main() {
       profileDraft: await Hive.openBox<ProfileModel>('w_draft'),
       user: await Hive.openBox<UserModel>('w_user'),
     );
+    // Skip the first-run walkthrough so this smoke test exercises Home, not
+    // onboarding.
+    await boxes.settings.put(
+      'app',
+      SettingsModel(
+        defaultExportFormat: 0,
+        themeMode: 0,
+        autoOpenOutputFolder: false,
+        loggingEnabled: false,
+        hasSeenOnboarding: true,
+      ),
+    );
   });
 
   tearDown(() async {

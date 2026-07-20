@@ -14,5 +14,6 @@ abstract class AppSettings with _$AppSettings {
     @Default(ThemeMode.system) ThemeMode themeMode,
     @Default(false) bool autoOpenOutputFolder,
     @Default(false) bool loggingEnabled,
+    @Default(false) bool hasSeenOnboarding,
   }) = _AppSettings;
 }

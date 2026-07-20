@@ -24,13 +24,14 @@ class HistoryModelAdapter extends TypeAdapter<HistoryModel> {
       profileName: fields[4] as String,
       processingMillis: (fields[5] as num).toInt(),
       status: (fields[6] as num).toInt(),
+      label: fields[7] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HistoryModel obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class HistoryModelAdapter extends TypeAdapter<HistoryModel> {
       ..writeByte(5)
       ..write(obj.processingMillis)
       ..writeByte(6)
-      ..write(obj.status);
+      ..write(obj.status)
+      ..writeByte(7)
+      ..write(obj.label);
   }
 
   @override

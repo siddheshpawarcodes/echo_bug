@@ -36,12 +36,15 @@ class ProfilesScreen extends ConsumerStatefulWidget {
 
 class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
   final _player = AudioPlayer();
+  final _searchController = TextEditingController();
   String? _playingId;
   ExportFormat? _formatFilter;
+  String _query = '';
 
   @override
   void dispose() {
     _player.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -84,33 +87,46 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
           if (profiles.isEmpty) {
             return const Center(child: Text('No backdrops yet. Tap + to create one.'));
           }
-          final filtered = _formatFilter == null
-              ? profiles
-              : profiles.where((p) => p.exportFormat == _formatFilter).toList();
+          final query = _query.trim().toLowerCase();
+          final filtered = profiles
+              .where((p) => _formatFilter == null || p.exportFormat == _formatFilter)
+              .where((p) => query.isEmpty || p.name.toLowerCase().contains(query))
+              .toList();
           return CustomScrollView(
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 0),
+                sliver: SliverToBoxAdapter(child: _searchField()),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.sm, Spacing.md, 0),
                 sliver: SliverToBoxAdapter(child: _formatChips()),
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 100),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: Spacing.md,
-                    crossAxisSpacing: Spacing.md,
-                    childAspectRatio: 0.82,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => _BackdropCard(
-                      profile: filtered[i],
-                      playing: _playingId == filtered[i].id,
-                      onTogglePlay: () => _togglePlay(filtered[i]),
-                    ),
-                    childCount: filtered.length,
-                  ),
-                ),
+                sliver: filtered.isEmpty
+                    ? const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: Spacing.xl),
+                          child: Center(child: Text('No backdrops match your search.')),
+                        ),
+                      )
+                    : SliverGrid(
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: Spacing.md,
+                          crossAxisSpacing: Spacing.md,
+                          childAspectRatio: 0.82,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => _BackdropCard(
+                            profile: filtered[i],
+                            playing: _playingId == filtered[i].id,
+                            onTogglePlay: () => _togglePlay(filtered[i]),
+                          ),
+                          childCount: filtered.length,
+                        ),
+                      ),
               ),
             ],
           );
@@ -122,6 +138,28 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
         label: const Text('New backdrop'),
       ),
       floatingActionButtonLocation: const _AboveRecordFabLocation(),
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search backdrops',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                tooltip: 'Clear search',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              ),
+      ),
+      onChanged: (value) => setState(() => _query = value),
     );
   }
 

@@ -13,6 +13,7 @@ extension HistoryModelMapper on HistoryModel {
         profileName: profileName,
         processingTime: Duration(milliseconds: processingMillis),
         status: JobStatus.values.fromIndex(status),
+        label: label,
       );
 }
 
@@ -25,5 +26,6 @@ extension HistoryEntryMapper on HistoryEntry {
         profileName: profileName,
         processingMillis: processingTime.inMilliseconds,
         status: status.index,
+        label: label,
       );
 }

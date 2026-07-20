@@ -22,13 +22,14 @@ class SettingsModelAdapter extends TypeAdapter<SettingsModel> {
       themeMode: (fields[2] as num).toInt(),
       autoOpenOutputFolder: fields[3] as bool,
       loggingEnabled: fields[4] as bool,
+      hasSeenOnboarding: fields[5] == null ? false : fields[5] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, SettingsModel obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.defaultExportFolder)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class SettingsModelAdapter extends TypeAdapter<SettingsModel> {
       ..writeByte(3)
       ..write(obj.autoOpenOutputFolder)
       ..writeByte(4)
-      ..write(obj.loggingEnabled);
+      ..write(obj.loggingEnabled)
+      ..writeByte(5)
+      ..write(obj.hasSeenOnboarding);
   }
 
   @override

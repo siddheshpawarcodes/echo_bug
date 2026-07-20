@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppSettings {
 
- String? get defaultExportFolder; ExportFormat get defaultExportFormat; ThemeMode get themeMode; bool get autoOpenOutputFolder; bool get loggingEnabled;
+ String? get defaultExportFolder; ExportFormat get defaultExportFormat; ThemeMode get themeMode; bool get autoOpenOutputFolder; bool get loggingEnabled; bool get hasSeenOnboarding;
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $AppSettingsCopyWith<AppSettings> get copyWith => _$AppSettingsCopyWithImpl<AppS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.defaultExportFolder, defaultExportFolder) || other.defaultExportFolder == defaultExportFolder)&&(identical(other.defaultExportFormat, defaultExportFormat) || other.defaultExportFormat == defaultExportFormat)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.autoOpenOutputFolder, autoOpenOutputFolder) || other.autoOpenOutputFolder == autoOpenOutputFolder)&&(identical(other.loggingEnabled, loggingEnabled) || other.loggingEnabled == loggingEnabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.defaultExportFolder, defaultExportFolder) || other.defaultExportFolder == defaultExportFolder)&&(identical(other.defaultExportFormat, defaultExportFormat) || other.defaultExportFormat == defaultExportFormat)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.autoOpenOutputFolder, autoOpenOutputFolder) || other.autoOpenOutputFolder == autoOpenOutputFolder)&&(identical(other.loggingEnabled, loggingEnabled) || other.loggingEnabled == loggingEnabled)&&(identical(other.hasSeenOnboarding, hasSeenOnboarding) || other.hasSeenOnboarding == hasSeenOnboarding));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,defaultExportFolder,defaultExportFormat,themeMode,autoOpenOutputFolder,loggingEnabled);
+int get hashCode => Object.hash(runtimeType,defaultExportFolder,defaultExportFormat,themeMode,autoOpenOutputFolder,loggingEnabled,hasSeenOnboarding);
 
 @override
 String toString() {
-  return 'AppSettings(defaultExportFolder: $defaultExportFolder, defaultExportFormat: $defaultExportFormat, themeMode: $themeMode, autoOpenOutputFolder: $autoOpenOutputFolder, loggingEnabled: $loggingEnabled)';
+  return 'AppSettings(defaultExportFolder: $defaultExportFolder, defaultExportFormat: $defaultExportFormat, themeMode: $themeMode, autoOpenOutputFolder: $autoOpenOutputFolder, loggingEnabled: $loggingEnabled, hasSeenOnboarding: $hasSeenOnboarding)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- String? defaultExportFolder, ExportFormat defaultExportFormat, ThemeMode themeMode, bool autoOpenOutputFolder, bool loggingEnabled
+ String? defaultExportFolder, ExportFormat defaultExportFormat, ThemeMode themeMode, bool autoOpenOutputFolder, bool loggingEnabled, bool hasSeenOnboarding
 });
 
 
@@ -62,13 +62,14 @@ class _$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? defaultExportFolder = freezed,Object? defaultExportFormat = null,Object? themeMode = null,Object? autoOpenOutputFolder = null,Object? loggingEnabled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? defaultExportFolder = freezed,Object? defaultExportFormat = null,Object? themeMode = null,Object? autoOpenOutputFolder = null,Object? loggingEnabled = null,Object? hasSeenOnboarding = null,}) {
   return _then(_self.copyWith(
 defaultExportFolder: freezed == defaultExportFolder ? _self.defaultExportFolder : defaultExportFolder // ignore: cast_nullable_to_non_nullable
 as String?,defaultExportFormat: null == defaultExportFormat ? _self.defaultExportFormat : defaultExportFormat // ignore: cast_nullable_to_non_nullable
 as ExportFormat,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as ThemeMode,autoOpenOutputFolder: null == autoOpenOutputFolder ? _self.autoOpenOutputFolder : autoOpenOutputFolder // ignore: cast_nullable_to_non_nullable
 as bool,loggingEnabled: null == loggingEnabled ? _self.loggingEnabled : loggingEnabled // ignore: cast_nullable_to_non_nullable
+as bool,hasSeenOnboarding: null == hasSeenOnboarding ? _self.hasSeenOnboarding : hasSeenOnboarding // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -154,10 +155,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled,  bool hasSeenOnboarding)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled);case _:
+return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled,_that.hasSeenOnboarding);case _:
   return orElse();
 
 }
@@ -175,10 +176,10 @@ return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeM
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled,  bool hasSeenOnboarding)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings():
-return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled);case _:
+return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled,_that.hasSeenOnboarding);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -195,10 +196,10 @@ return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeM
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? defaultExportFolder,  ExportFormat defaultExportFormat,  ThemeMode themeMode,  bool autoOpenOutputFolder,  bool loggingEnabled,  bool hasSeenOnboarding)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled);case _:
+return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeMode,_that.autoOpenOutputFolder,_that.loggingEnabled,_that.hasSeenOnboarding);case _:
   return null;
 
 }
@@ -210,7 +211,7 @@ return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeM
 
 
 class _AppSettings implements AppSettings {
-  const _AppSettings({this.defaultExportFolder, this.defaultExportFormat = ExportFormat.mp3, this.themeMode = ThemeMode.system, this.autoOpenOutputFolder = false, this.loggingEnabled = false});
+  const _AppSettings({this.defaultExportFolder, this.defaultExportFormat = ExportFormat.mp3, this.themeMode = ThemeMode.system, this.autoOpenOutputFolder = false, this.loggingEnabled = false, this.hasSeenOnboarding = false});
   
 
 @override final  String? defaultExportFolder;
@@ -218,6 +219,7 @@ class _AppSettings implements AppSettings {
 @override@JsonKey() final  ThemeMode themeMode;
 @override@JsonKey() final  bool autoOpenOutputFolder;
 @override@JsonKey() final  bool loggingEnabled;
+@override@JsonKey() final  bool hasSeenOnboarding;
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -229,16 +231,16 @@ _$AppSettingsCopyWith<_AppSettings> get copyWith => __$AppSettingsCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.defaultExportFolder, defaultExportFolder) || other.defaultExportFolder == defaultExportFolder)&&(identical(other.defaultExportFormat, defaultExportFormat) || other.defaultExportFormat == defaultExportFormat)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.autoOpenOutputFolder, autoOpenOutputFolder) || other.autoOpenOutputFolder == autoOpenOutputFolder)&&(identical(other.loggingEnabled, loggingEnabled) || other.loggingEnabled == loggingEnabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.defaultExportFolder, defaultExportFolder) || other.defaultExportFolder == defaultExportFolder)&&(identical(other.defaultExportFormat, defaultExportFormat) || other.defaultExportFormat == defaultExportFormat)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.autoOpenOutputFolder, autoOpenOutputFolder) || other.autoOpenOutputFolder == autoOpenOutputFolder)&&(identical(other.loggingEnabled, loggingEnabled) || other.loggingEnabled == loggingEnabled)&&(identical(other.hasSeenOnboarding, hasSeenOnboarding) || other.hasSeenOnboarding == hasSeenOnboarding));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,defaultExportFolder,defaultExportFormat,themeMode,autoOpenOutputFolder,loggingEnabled);
+int get hashCode => Object.hash(runtimeType,defaultExportFolder,defaultExportFormat,themeMode,autoOpenOutputFolder,loggingEnabled,hasSeenOnboarding);
 
 @override
 String toString() {
-  return 'AppSettings(defaultExportFolder: $defaultExportFolder, defaultExportFormat: $defaultExportFormat, themeMode: $themeMode, autoOpenOutputFolder: $autoOpenOutputFolder, loggingEnabled: $loggingEnabled)';
+  return 'AppSettings(defaultExportFolder: $defaultExportFolder, defaultExportFormat: $defaultExportFormat, themeMode: $themeMode, autoOpenOutputFolder: $autoOpenOutputFolder, loggingEnabled: $loggingEnabled, hasSeenOnboarding: $hasSeenOnboarding)';
 }
 
 
@@ -249,7 +251,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- String? defaultExportFolder, ExportFormat defaultExportFormat, ThemeMode themeMode, bool autoOpenOutputFolder, bool loggingEnabled
+ String? defaultExportFolder, ExportFormat defaultExportFormat, ThemeMode themeMode, bool autoOpenOutputFolder, bool loggingEnabled, bool hasSeenOnboarding
 });
 
 
@@ -266,13 +268,14 @@ class __$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? defaultExportFolder = freezed,Object? defaultExportFormat = null,Object? themeMode = null,Object? autoOpenOutputFolder = null,Object? loggingEnabled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? defaultExportFolder = freezed,Object? defaultExportFormat = null,Object? themeMode = null,Object? autoOpenOutputFolder = null,Object? loggingEnabled = null,Object? hasSeenOnboarding = null,}) {
   return _then(_AppSettings(
 defaultExportFolder: freezed == defaultExportFolder ? _self.defaultExportFolder : defaultExportFolder // ignore: cast_nullable_to_non_nullable
 as String?,defaultExportFormat: null == defaultExportFormat ? _self.defaultExportFormat : defaultExportFormat // ignore: cast_nullable_to_non_nullable
 as ExportFormat,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as ThemeMode,autoOpenOutputFolder: null == autoOpenOutputFolder ? _self.autoOpenOutputFolder : autoOpenOutputFolder // ignore: cast_nullable_to_non_nullable
 as bool,loggingEnabled: null == loggingEnabled ? _self.loggingEnabled : loggingEnabled // ignore: cast_nullable_to_non_nullable
+as bool,hasSeenOnboarding: null == hasSeenOnboarding ? _self.hasSeenOnboarding : hasSeenOnboarding // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

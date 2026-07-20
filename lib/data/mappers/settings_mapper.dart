@@ -13,6 +13,7 @@ extension SettingsModelMapper on SettingsModel {
         themeMode: ThemeMode.values.fromIndex(themeMode, fallback: ThemeMode.system),
         autoOpenOutputFolder: autoOpenOutputFolder,
         loggingEnabled: loggingEnabled,
+        hasSeenOnboarding: hasSeenOnboarding,
       );
 }
 
@@ -23,5 +24,6 @@ extension AppSettingsMapper on AppSettings {
         themeMode: themeMode.index,
         autoOpenOutputFolder: autoOpenOutputFolder,
         loggingEnabled: loggingEnabled,
+        hasSeenOnboarding: hasSeenOnboarding,
       );
 }

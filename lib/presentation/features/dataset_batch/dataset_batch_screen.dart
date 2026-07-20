@@ -55,14 +55,11 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
       body = _setupView();
     }
 
-    return PopScope(
-      canPop: !state.running,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Dataset batch processing')),
-        body: Padding(
-          padding: const EdgeInsets.all(Spacing.md),
-          child: body,
-        ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dataset batch processing')),
+      body: Padding(
+        padding: const EdgeInsets.all(Spacing.md),
+        child: body,
       ),
     );
   }
@@ -248,6 +245,12 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: Spacing.xs),
         _countsRow(pr),
+        const SizedBox(height: Spacing.sm),
+        Text(
+          'You can leave this screen — processing continues in the background '
+          'and you\'ll get a notification when it\'s done.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
         const Spacer(),
         OutlinedButton.icon(
           onPressed: controller.cancel,

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -8,97 +6,56 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../domain/entities/audio_file_ref.dart';
 import '../../../domain/entities/batch_progress.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
+import 'batch_controller.dart';
+import 'batch_state.dart';
 
 /// Batch mode — add up to 50 files, pick one profile, process them all
 /// sequentially (SRS §15).
-class BatchScreen extends ConsumerStatefulWidget {
+///
+/// Run state lives in [batchControllerProvider], not this widget: leaving the
+/// screen mid-run (back button, switching tabs) doesn't cancel the batch —
+/// it keeps processing and posts a notification when it's done.
+class BatchScreen extends ConsumerWidget {
   const BatchScreen({super.key});
 
   @override
-  ConsumerState<BatchScreen> createState() => _BatchScreenState();
-}
-
-class _BatchScreenState extends ConsumerState<BatchScreen> {
-  final List<AudioFileRef> _files = [];
-  String? _profileId;
-  bool _running = false;
-  BatchProgress? _progress;
-  StreamSubscription<BatchProgress>? _sub;
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _addFiles() async {
-    final paths = await ref.read(filePickServiceProvider).pickAudioPaths();
-    if (paths.isEmpty) return;
-    final existing = _files.map((f) => f.path).toSet();
-    final added = <AudioFileRef>[];
-    for (final path in paths) {
-      if (existing.contains(path)) continue;
-      added.add(AudioFileRef(
-        path: path,
-        name: p.basename(path),
-        ext: p.extension(path).replaceFirst('.', '').toLowerCase(),
-      ));
-    }
-    setState(() {
-      final room = AppConstants.maxBatchFiles - _files.length;
-      _files.addAll(added.take(room));
-    });
-    if (added.length > AppConstants.maxBatchFiles - (_files.length - added.length) &&
-        mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Limited to ${AppConstants.maxBatchFiles} files per batch.')),
-      );
-    }
-  }
-
-  void _start(BackgroundProfile profile) {
-    setState(() {
-      _running = true;
-      _progress = null;
-    });
-    final stream = ref.read(processBatchUseCaseProvider).call(List.of(_files), profile);
-    _sub = stream.listen(
-      (progress) => setState(() => _progress = progress),
-      onDone: () => setState(() => _running = false),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(batchControllerProvider);
     final profilesAsync = ref.watch(profilesProvider);
     final profiles = profilesAsync.valueOrNull ?? const <BackgroundProfile>[];
 
-    return PopScope(
-      canPop: !_running,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Batch processing')),
-        body: Padding(
-          padding: const EdgeInsets.all(Spacing.md),
-          child: _running || _progress != null
-              ? _progressView()
-              : _selectionView(profiles),
-        ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Batch processing')),
+      body: Padding(
+        padding: const EdgeInsets.all(Spacing.md),
+        child: state.running || state.progress != null
+            ? _ProgressView(state: state)
+            : _SelectionView(state: state, profiles: profiles),
       ),
     );
   }
+}
 
-  // --- Selection view ---
-  Widget _selectionView(List<BackgroundProfile> profiles) {
-    BackgroundProfile? selected() {
-      for (final pr in profiles) {
-        if (pr.id == _profileId) return pr;
-      }
-      return null;
+class _SelectionView extends ConsumerWidget {
+  const _SelectionView({required this.state, required this.profiles});
+
+  final BatchState state;
+  final List<BackgroundProfile> profiles;
+
+  BackgroundProfile? _selected() {
+    for (final pr in profiles) {
+      if (pr.id == state.profileId) return pr;
     }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(batchControllerProvider.notifier);
+    final selected = _selected();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,10 +63,10 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Files (${_files.length}/${AppConstants.maxBatchFiles})',
+            Text('Files (${state.files.length}/${AppConstants.maxBatchFiles})',
                 style: Theme.of(context).textTheme.titleMedium),
             TextButton.icon(
-              onPressed: _files.length >= AppConstants.maxBatchFiles ? null : _addFiles,
+              onPressed: state.files.length >= AppConstants.maxBatchFiles ? null : controller.addFiles,
               icon: const Icon(Icons.add),
               label: const Text('Add files'),
             ),
@@ -117,25 +74,25 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
         ),
         const SizedBox(height: Spacing.sm),
         Expanded(
-          child: _files.isEmpty
+          child: state.files.isEmpty
               ? const Center(child: Text('No files added yet. Tap “Add files”.'))
               : ListView.separated(
-                  itemCount: _files.length,
+                  itemCount: state.files.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.audio_file_outlined),
-                    title: Text(_files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(state.files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () => setState(() => _files.removeAt(i)),
+                      onPressed: () => controller.removeFileAt(i),
                     ),
                   ),
                 ),
         ),
         const SizedBox(height: Spacing.md),
         DropdownButtonFormField<String>(
-          initialValue: _profileId,
+          initialValue: state.profileId,
           decoration: const InputDecoration(
             labelText: 'Background music profile',
             prefixIcon: Icon(Icons.tune),
@@ -143,30 +100,36 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
           items: [
             for (final pr in profiles) DropdownMenuItem(value: pr.id, child: Text(pr.name)),
           ],
-          onChanged: (id) => setState(() => _profileId = id),
+          onChanged: (id) {
+            if (id != null) controller.selectProfile(id);
+          },
         ),
         const SizedBox(height: Spacing.md),
         FilledButton.icon(
-          onPressed: (_files.isNotEmpty && selected() != null)
-              ? () => _start(selected()!)
-              : null,
+          onPressed: (state.files.isNotEmpty && selected != null) ? () => controller.start(selected) : null,
           icon: const Icon(Icons.auto_fix_high),
-          label: Text('Apply to ${_files.length} file${_files.length == 1 ? '' : 's'}'),
+          label: Text('Apply to ${state.files.length} file${state.files.length == 1 ? '' : 's'}'),
         ),
       ],
     );
   }
+}
 
-  // --- Progress / summary view ---
-  Widget _progressView() {
-    final pr = _progress;
+class _ProgressView extends ConsumerWidget {
+  const _ProgressView({required this.state});
+
+  final BatchState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pr = state.progress;
     if (pr == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (pr.done) return _summary(pr);
+    if (pr.done) return _Summary(state: state, pr: pr);
 
-    final fileName =
-        pr.currentIndex < _files.length ? _files[pr.currentIndex].name : '';
+    final files = state.files;
+    final fileName = pr.currentIndex < files.length ? files[pr.currentIndex].name : '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -186,12 +149,26 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
         LinearProgressIndicator(
             value: pr.currentFileProgress == 0 ? null : pr.currentFileProgress),
         const SizedBox(height: Spacing.lg),
-        Expanded(child: _resultsList(pr)),
+        Expanded(child: _ResultsList(pr: pr)),
+        Center(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Continue in background'),
+          ),
+        ),
       ],
     );
   }
+}
 
-  Widget _summary(BatchProgress pr) {
+class _Summary extends ConsumerWidget {
+  const _Summary({required this.state, required this.pr});
+
+  final BatchState state;
+  final BatchProgress pr;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -214,17 +191,27 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
           ),
         ),
         const SizedBox(height: Spacing.md),
-        Expanded(child: _resultsList(pr)),
+        Expanded(child: _ResultsList(pr: pr)),
         const SizedBox(height: Spacing.md),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            ref.read(batchControllerProvider.notifier).reset();
+            Navigator.of(context).pop();
+          },
           child: const Text('Done'),
         ),
       ],
     );
   }
+}
 
-  Widget _resultsList(BatchProgress pr) {
+class _ResultsList extends ConsumerWidget {
+  const _ResultsList({required this.pr});
+
+  final BatchProgress pr;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     return ListView(
       children: [
@@ -242,8 +229,7 @@ class _BatchScreenState extends ConsumerState<BatchScreen> {
             trailing: r.status == JobStatus.success && r.outputPath != null
                 ? IconButton(
                     icon: const Icon(Icons.open_in_new),
-                    onPressed: () =>
-                        ref.read(openFileServiceProvider).open(r.outputPath!),
+                    onPressed: () => ref.read(openFileServiceProvider).open(r.outputPath!),
                   )
                 : null,
           ),

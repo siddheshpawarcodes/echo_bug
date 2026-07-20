@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$HistoryEntry {
 
- String get id; String get sourcePath; String get outputPath; DateTime get date; String get profileName; Duration get processingTime; JobStatus get status;
+ String get id; String get sourcePath; String get outputPath; DateTime get date; String get profileName; Duration get processingTime; JobStatus get status; String? get label;
 /// Create a copy of HistoryEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $HistoryEntryCopyWith<HistoryEntry> get copyWith => _$HistoryEntryCopyWithImpl<H
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HistoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.sourcePath, sourcePath) || other.sourcePath == sourcePath)&&(identical(other.outputPath, outputPath) || other.outputPath == outputPath)&&(identical(other.date, date) || other.date == date)&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.processingTime, processingTime) || other.processingTime == processingTime)&&(identical(other.status, status) || other.status == status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HistoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.sourcePath, sourcePath) || other.sourcePath == sourcePath)&&(identical(other.outputPath, outputPath) || other.outputPath == outputPath)&&(identical(other.date, date) || other.date == date)&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.processingTime, processingTime) || other.processingTime == processingTime)&&(identical(other.status, status) || other.status == status)&&(identical(other.label, label) || other.label == label));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,sourcePath,outputPath,date,profileName,processingTime,status);
+int get hashCode => Object.hash(runtimeType,id,sourcePath,outputPath,date,profileName,processingTime,status,label);
 
 @override
 String toString() {
-  return 'HistoryEntry(id: $id, sourcePath: $sourcePath, outputPath: $outputPath, date: $date, profileName: $profileName, processingTime: $processingTime, status: $status)';
+  return 'HistoryEntry(id: $id, sourcePath: $sourcePath, outputPath: $outputPath, date: $date, profileName: $profileName, processingTime: $processingTime, status: $status, label: $label)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $HistoryEntryCopyWith<$Res>  {
   factory $HistoryEntryCopyWith(HistoryEntry value, $Res Function(HistoryEntry) _then) = _$HistoryEntryCopyWithImpl;
 @useResult
 $Res call({
- String id, String sourcePath, String outputPath, DateTime date, String profileName, Duration processingTime, JobStatus status
+ String id, String sourcePath, String outputPath, DateTime date, String profileName, Duration processingTime, JobStatus status, String? label
 });
 
 
@@ -62,7 +62,7 @@ class _$HistoryEntryCopyWithImpl<$Res>
 
 /// Create a copy of HistoryEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? sourcePath = null,Object? outputPath = null,Object? date = null,Object? profileName = null,Object? processingTime = null,Object? status = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? sourcePath = null,Object? outputPath = null,Object? date = null,Object? profileName = null,Object? processingTime = null,Object? status = null,Object? label = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,sourcePath: null == sourcePath ? _self.sourcePath : sourcePath // ignore: cast_nullable_to_non_nullable
@@ -71,7 +71,8 @@ as String,date: null == date ? _self.date : date // ignore: cast_nullable_to_non
 as DateTime,profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,processingTime: null == processingTime ? _self.processingTime : processingTime // ignore: cast_nullable_to_non_nullable
 as Duration,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as JobStatus,
+as JobStatus,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -156,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status,  String? label)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _HistoryEntry() when $default != null:
-return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status);case _:
+return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status,_that.label);case _:
   return orElse();
 
 }
@@ -177,10 +178,10 @@ return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.prof
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status,  String? label)  $default,) {final _that = this;
 switch (_that) {
 case _HistoryEntry():
-return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status);case _:
+return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status,_that.label);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -197,10 +198,10 @@ return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.prof
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String sourcePath,  String outputPath,  DateTime date,  String profileName,  Duration processingTime,  JobStatus status,  String? label)?  $default,) {final _that = this;
 switch (_that) {
 case _HistoryEntry() when $default != null:
-return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status);case _:
+return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.profileName,_that.processingTime,_that.status,_that.label);case _:
   return null;
 
 }
@@ -212,7 +213,7 @@ return $default(_that.id,_that.sourcePath,_that.outputPath,_that.date,_that.prof
 
 
 class _HistoryEntry implements HistoryEntry {
-  const _HistoryEntry({required this.id, required this.sourcePath, required this.outputPath, required this.date, required this.profileName, required this.processingTime, required this.status});
+  const _HistoryEntry({required this.id, required this.sourcePath, required this.outputPath, required this.date, required this.profileName, required this.processingTime, required this.status, this.label});
   
 
 @override final  String id;
@@ -222,6 +223,7 @@ class _HistoryEntry implements HistoryEntry {
 @override final  String profileName;
 @override final  Duration processingTime;
 @override final  JobStatus status;
+@override final  String? label;
 
 /// Create a copy of HistoryEntry
 /// with the given fields replaced by the non-null parameter values.
@@ -233,16 +235,16 @@ _$HistoryEntryCopyWith<_HistoryEntry> get copyWith => __$HistoryEntryCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _HistoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.sourcePath, sourcePath) || other.sourcePath == sourcePath)&&(identical(other.outputPath, outputPath) || other.outputPath == outputPath)&&(identical(other.date, date) || other.date == date)&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.processingTime, processingTime) || other.processingTime == processingTime)&&(identical(other.status, status) || other.status == status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _HistoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.sourcePath, sourcePath) || other.sourcePath == sourcePath)&&(identical(other.outputPath, outputPath) || other.outputPath == outputPath)&&(identical(other.date, date) || other.date == date)&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.processingTime, processingTime) || other.processingTime == processingTime)&&(identical(other.status, status) || other.status == status)&&(identical(other.label, label) || other.label == label));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,sourcePath,outputPath,date,profileName,processingTime,status);
+int get hashCode => Object.hash(runtimeType,id,sourcePath,outputPath,date,profileName,processingTime,status,label);
 
 @override
 String toString() {
-  return 'HistoryEntry(id: $id, sourcePath: $sourcePath, outputPath: $outputPath, date: $date, profileName: $profileName, processingTime: $processingTime, status: $status)';
+  return 'HistoryEntry(id: $id, sourcePath: $sourcePath, outputPath: $outputPath, date: $date, profileName: $profileName, processingTime: $processingTime, status: $status, label: $label)';
 }
 
 
@@ -253,7 +255,7 @@ abstract mixin class _$HistoryEntryCopyWith<$Res> implements $HistoryEntryCopyWi
   factory _$HistoryEntryCopyWith(_HistoryEntry value, $Res Function(_HistoryEntry) _then) = __$HistoryEntryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String sourcePath, String outputPath, DateTime date, String profileName, Duration processingTime, JobStatus status
+ String id, String sourcePath, String outputPath, DateTime date, String profileName, Duration processingTime, JobStatus status, String? label
 });
 
 
@@ -270,7 +272,7 @@ class __$HistoryEntryCopyWithImpl<$Res>
 
 /// Create a copy of HistoryEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sourcePath = null,Object? outputPath = null,Object? date = null,Object? profileName = null,Object? processingTime = null,Object? status = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sourcePath = null,Object? outputPath = null,Object? date = null,Object? profileName = null,Object? processingTime = null,Object? status = null,Object? label = freezed,}) {
   return _then(_HistoryEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,sourcePath: null == sourcePath ? _self.sourcePath : sourcePath // ignore: cast_nullable_to_non_nullable
@@ -279,7 +281,8 @@ as String,date: null == date ? _self.date : date // ignore: cast_nullable_to_non
 as DateTime,profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,processingTime: null == processingTime ? _self.processingTime : processingTime // ignore: cast_nullable_to_non_nullable
 as Duration,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as JobStatus,
+as JobStatus,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

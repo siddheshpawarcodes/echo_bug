@@ -7,6 +7,7 @@ import '../features/batch/batch_screen.dart';
 import '../features/dataset_batch/dataset_batch_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/onboarding/onboarding_screen.dart';
 import '../features/processing/processing_screen.dart';
 import '../features/profile_wizard/profile_wizard_screen.dart';
 import '../features/profiles/profiles_screen.dart';
@@ -27,6 +28,7 @@ abstract class Routes {
   static const datasetBatch = '/dataset-batch';
   static const login = '/login'; // Google sign-in / sign-up
   static const editProfile = '/account/edit'; // user profile editor
+  static const onboarding = '/onboarding'; // first-run walkthrough (also replayable)
 }
 
 final _rootKey = GlobalKey<NavigatorState>();
@@ -121,6 +123,11 @@ final GoRouter appRouter = GoRouter(
       path: Routes.editProfile,
       parentNavigatorKey: _rootKey,
       builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: Routes.onboarding,
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) => const OnboardingScreen(),
     ),
   ],
 );

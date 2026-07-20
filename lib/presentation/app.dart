@@ -6,6 +6,7 @@ import '../core/di/app_providers.dart';
 import '../core/di/repository_providers.dart';
 import '../core/logging/app_logger.dart';
 import '../core/theme/app_theme.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'router/app_router.dart';
 
 /// Root application widget (SRS §9, §12).
@@ -15,12 +16,31 @@ class EchoBugApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final settingsAsync = ref.watch(settingsStreamProvider);
 
     // Reflect the persisted "Enable logging" preference at runtime.
     ref.listen(settingsStreamProvider, (_, next) {
       final enabled = next.valueOrNull?.loggingEnabled;
       if (enabled != null) AppLogger.setVerbose(enabled);
     });
+
+    // First run only: show the walkthrough in place of the router until it's
+    // dismissed, which persists `hasSeenOnboarding` and lets this rebuild into
+    // the normal app. While settings are still loading, hold on a blank frame
+    // rather than flashing the router first.
+    if (settingsAsync.isLoading) {
+      return const MaterialApp(debugShowCheckedModeBanner: false, home: SizedBox.shrink());
+    }
+    if (settingsAsync.valueOrNull?.hasSeenOnboarding == false) {
+      return MaterialApp(
+        title: AppConstants.appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+        home: const OnboardingScreen(),
+      );
+    }
 
     return MaterialApp.router(
       title: AppConstants.appName,

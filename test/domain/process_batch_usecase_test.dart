@@ -58,6 +58,12 @@ class _History implements HistoryRepository {
   @override
   Future<void> add(HistoryEntry e) async => added.add(e);
   @override
+  Future<void> remove(String id) async => added.removeWhere((e) => e.id == id);
+  @override
+  Future<void> removeMany(Iterable<String> ids) async => added.removeWhere((e) => ids.contains(e.id));
+  @override
+  Future<void> rename(String id, String? label) async {}
+  @override
   Future<void> clear() async {}
   @override
   Future<List<HistoryEntry>> getAll() async => added;

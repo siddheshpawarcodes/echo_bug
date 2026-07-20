@@ -32,5 +32,19 @@ class HistoryRepositoryImpl implements HistoryRepository {
   }
 
   @override
+  Future<void> remove(String id) async => _box.delete(id);
+
+  @override
+  Future<void> removeMany(Iterable<String> ids) async => _box.deleteAll(ids);
+
+  @override
+  Future<void> rename(String id, String? label) async {
+    final model = _box.get(id);
+    if (model == null) return;
+    model.label = label;
+    await model.save();
+  }
+
+  @override
   Future<void> clear() async => _box.clear();
 }
