@@ -1,0 +1,258 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:just_audio/just_audio.dart';
+
+import '../../../core/di/repository_providers.dart';
+import '../../../core/di/usecase_providers.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../domain/entities/background_profile.dart';
+import '../../router/app_router.dart';
+import '../../shared/equalizer_bars.dart';
+import '../processing/processing_screen.dart';
+import 'record_controller.dart';
+import 'record_state.dart';
+
+/// Record — capture voice from the mic, then instantly hear it run through
+/// the selected Backdrop before exporting (SRS: new tab, see design gap
+/// "recording" review).
+class RecordScreen extends ConsumerStatefulWidget {
+  const RecordScreen({super.key});
+
+  @override
+  ConsumerState<RecordScreen> createState() => _RecordScreenState();
+}
+
+class _RecordScreenState extends ConsumerState<RecordScreen> {
+  final _player = AudioPlayer();
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePreviewPlayback(String path) async {
+    if (_playing) {
+      await _player.pause();
+      setState(() => _playing = false);
+      return;
+    }
+    await _player.setFilePath(path);
+    setState(() => _playing = true);
+    unawaited(_player.play());
+    _player.playerStateStream.firstWhere((s) => s.processingState == ProcessingState.completed).then((_) {
+      if (mounted) setState(() => _playing = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(recordControllerProvider);
+    final profilesAsync = ref.watch(profilesProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Record')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, Spacing.xl),
+          children: [
+            profilesAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: Spacing.lg),
+                child: LinearProgressIndicator(),
+              ),
+              error: (e, _) => Text('Could not load backdrops: $e'),
+              data: (profiles) => _content(context, state, profiles),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, RecordState state, List<BackgroundProfile> profiles) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _backdropSelector(state, profiles),
+        const SizedBox(height: Spacing.lg),
+        switch (state.phase) {
+          RecordPhase.idle => _idle(state),
+          RecordPhase.recording || RecordPhase.paused => _recording(state),
+          RecordPhase.rendering => _rendering(),
+          RecordPhase.ready => _ready(state),
+          RecordPhase.error => _error(state),
+        },
+      ],
+    );
+  }
+
+  Widget _backdropSelector(RecordState state, List<BackgroundProfile> profiles) {
+    final editable = state.phase == RecordPhase.idle || state.phase == RecordPhase.error;
+    return DropdownButtonFormField<String>(
+      initialValue: state.profileId,
+      decoration: const InputDecoration(labelText: 'Backdrop'),
+      items: [for (final pr in profiles) DropdownMenuItem(value: pr.id, child: Text(pr.name))],
+      onChanged: editable
+          ? (id) {
+              if (id != null) ref.read(recordControllerProvider.notifier).selectProfile(id);
+            }
+          : null,
+    );
+  }
+
+  Widget _idle(RecordState state) {
+    return Column(
+      children: [
+        const SizedBox(height: Spacing.xl),
+        Text(
+          state.profileId == null ? 'Choose a Backdrop, then start recording' : 'Ready when you are',
+          style: TextStyle(color: context.appColors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: Spacing.lg),
+        _recordButton(
+          icon: Icons.mic_rounded,
+          onPressed: state.canStart ? () => ref.read(recordControllerProvider.notifier).startRecording() : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _recording(RecordState state) {
+    final paused = state.isPaused;
+    return Column(
+      children: [
+        Text(
+          _formatElapsed(state.elapsed),
+          style: appMono(context, fontSize: 40).copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: Spacing.md),
+        EqualizerBars(active: !paused, height: 48, color: context.appColors.primary),
+        const SizedBox(height: Spacing.xl),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton.filledTonal(
+              iconSize: 32,
+              icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+              onPressed: () => paused
+                  ? ref.read(recordControllerProvider.notifier).resume()
+                  : ref.read(recordControllerProvider.notifier).pause(),
+            ),
+            const SizedBox(width: Spacing.lg),
+            _recordButton(
+              icon: Icons.stop_rounded,
+              onPressed: () => ref.read(recordControllerProvider.notifier).stop(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _rendering() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Spacing.xl),
+      child: Column(
+        children: const [
+          CircularProgressIndicator(),
+          SizedBox(height: Spacing.md),
+          Text('Processing preview…'),
+        ],
+      ),
+    );
+  }
+
+  Widget _ready(RecordState state) {
+    final path = state.previewPath;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: IconButton.filled(
+            iconSize: 40,
+            icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            onPressed: path == null ? null : () => _togglePreviewPlayback(path),
+          ),
+        ),
+        const SizedBox(height: Spacing.sm),
+        Text('Preview with the selected Backdrop applied', textAlign: TextAlign.center),
+        const SizedBox(height: Spacing.xl),
+        FilledButton.icon(
+          onPressed: state.canUse ? () => _useRecording(state) : null,
+          icon: const Icon(Icons.auto_fix_high_rounded),
+          label: const Text('Use this'),
+        ),
+        const SizedBox(height: Spacing.sm),
+        OutlinedButton.icon(
+          onPressed: () => ref.read(recordControllerProvider.notifier).reRecord(),
+          icon: const Icon(Icons.mic_rounded),
+          label: const Text('Re-record'),
+        ),
+        TextButton(
+          onPressed: () => ref.read(recordControllerProvider.notifier).discard(),
+          child: const Text('Discard'),
+        ),
+      ],
+    );
+  }
+
+  Widget _error(RecordState state) {
+    return Column(
+      children: [
+        const SizedBox(height: Spacing.lg),
+        Icon(Icons.mic_off_rounded, size: 48, color: context.appColors.textSecondary),
+        const SizedBox(height: Spacing.md),
+        Text(
+          state.errorMessage ?? 'Something went wrong.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: Spacing.lg),
+        if (state.micPermanentlyDenied)
+          FilledButton(
+            onPressed: () => ref.read(microphonePermissionServiceProvider).openSettings(),
+            child: const Text('Open Settings'),
+          )
+        else
+          FilledButton(
+            onPressed: () => ref.read(recordControllerProvider.notifier).reRecord(),
+            child: const Text('Try again'),
+          ),
+      ],
+    );
+  }
+
+  Widget _recordButton({required IconData icon, required VoidCallback? onPressed}) {
+    return SizedBox(
+      width: 84,
+      height: 84,
+      child: IconButton.filled(
+        iconSize: 36,
+        style: IconButton.styleFrom(shape: const CircleBorder()),
+        icon: Icon(icon),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  void _useRecording(RecordState state) {
+    final profileId = state.profileId;
+    final file = state.recordedFile;
+    if (file == null || profileId == null) return;
+    final profiles = ref.read(profilesProvider).valueOrNull ?? const <BackgroundProfile>[];
+    final profile = profiles.where((p) => p.id == profileId).firstOrNull;
+    if (profile == null) return;
+    context.push(Routes.processing, extra: ApplyArgs(source: file, profile: profile));
+  }
+
+  String _formatElapsed(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+}

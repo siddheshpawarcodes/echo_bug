@@ -52,6 +52,9 @@ dependencies:
   # Preview playback
   just_audio: ^0.9.42
 
+  # Microphone capture for the Record tab
+  record: ^6.2.1
+
   # Logging & ids
   logger: ^2.5.0
   uuid: ^4.5.1
@@ -65,6 +68,9 @@ dependencies:
   ffmpeg_kit_flutter_new: ^4.2.1
   open_filex: ^4.7.0
   share_plus: ^12.0.2
+
+  # Typography — EchoBug Signature design system (Roboto Flex + IBM Plex Mono)
+  google_fonts: ^8.1.0
 
 dev_dependencies:
   flutter_test:

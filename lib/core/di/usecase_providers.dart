@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/ports/audio_processor_port.dart';
+import '../../domain/ports/audio_recorder_port.dart';
 import '../../domain/ports/file_system_port.dart';
 import '../../domain/ports/media_store_port.dart';
 import '../../domain/usecases/apply_profile_usecase.dart';
@@ -12,6 +13,7 @@ import '../../domain/usecases/profile_transfer_usecases.dart';
 import '../../domain/usecases/profile_usecases.dart';
 import '../../domain/usecases/settings_usecases.dart';
 import '../../services/audio/ffmpeg_audio_processor.dart';
+import '../../services/audio/record_audio_recorder.dart';
 import '../../services/dataset/dataset_file_scanner.dart';
 import '../../services/dataset/mirrored_output_file_system.dart';
 import '../../services/profile/profile_transfer_service.dart';
@@ -19,6 +21,7 @@ import '../../services/filesystem/file_pick_service.dart';
 import '../../services/filesystem/file_system_service.dart';
 import '../../services/maintenance/maintenance_service.dart';
 import '../../services/platform/media_store_service.dart';
+import '../../services/platform/microphone_permission_service.dart';
 import '../../services/platform/open_file_service.dart';
 import '../../services/platform/storage_permission_service.dart';
 import 'repository_providers.dart';
@@ -42,6 +45,14 @@ final audioProcessorProvider = Provider<AudioProcessorPort>(
 
 final openFileServiceProvider = Provider<OpenFileService>(
   (ref) => const OpenFileService(),
+);
+
+final audioRecorderProvider = Provider<AudioRecorderPort>(
+  (ref) => RecordAudioRecorder(),
+);
+
+final microphonePermissionServiceProvider = Provider<MicrophonePermissionService>(
+  (ref) => const MicrophonePermissionService(),
 );
 
 final maintenanceServiceProvider = Provider<MaintenanceService>(

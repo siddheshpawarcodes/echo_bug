@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/auth_providers.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/app_settings.dart';
 import '../../../domain/entities/auth_user.dart';
 import '../../../domain/entities/enums.dart';
 import '../../router/app_router.dart';
+import '../../shared/theme_toggle_button.dart';
 import '../../shared/user_avatar.dart';
 
 /// Settings — export folder/format, theme, auto-open, logging, cache, reset
@@ -24,87 +26,103 @@ class SettingsScreen extends ConsumerWidget {
     final settingsAsync = ref.watch(settingsStreamProvider);
     final user = ref.watch(currentUserProvider).valueOrNull;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Settings'), actions: const [ThemeToggleButton(), SizedBox(width: Spacing.xs)]),
       body: settingsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load settings: $e')),
         data: (s) => ListView(
+          // Extra bottom clearance (matches Backdrops' own FAB clearance)
+          // so the last card isn't covered by the shell's center RecordFab.
+          padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.sm, Spacing.md, 100),
           children: [
-            _sectionHeader(context, 'Account'),
-            ..._accountTiles(context, ref, user),
-            const Divider(),
-            _sectionHeader(context, 'Export'),
-            ListTile(
-              leading: const Icon(Icons.folder_outlined),
-              title: const Text('Default export folder'),
-              subtitle: Text(s.defaultExportFolder ?? 'Same folder as source (when allowed)'),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () async {
-                final dir = await ref.read(filePickServiceProvider).pickDirectory();
-                if (dir != null) await _update(ref, s.copyWith(defaultExportFolder: dir));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.audiotrack_outlined),
-              title: const Text('Default export format'),
-              subtitle: Text(s.defaultExportFormat.label),
-              trailing: DropdownButton<ExportFormat>(
-                value: s.defaultExportFormat,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final f in ExportFormat.values)
-                    DropdownMenuItem(value: f, child: Text(f.label)),
-                ],
-                onChanged: (f) {
-                  if (f != null) _update(ref, s.copyWith(defaultExportFormat: f));
+            _accountCard(context, ref, user),
+            _sectionLabel(context, 'Export'),
+            _card(context, [
+              _row(
+                context,
+                icon: Icons.folder_outlined,
+                title: 'Folder',
+                trailing: Text(
+                  s.defaultExportFolder ?? 'Same as source',
+                  style: appMono(context, fontSize: 12, color: context.appColors.textSecondary),
+                ),
+                onTap: () async {
+                  final dir = await ref.read(filePickServiceProvider).pickDirectory();
+                  if (dir != null) await _update(ref, s.copyWith(defaultExportFolder: dir));
                 },
               ),
-            ),
-            const Divider(),
-            _sectionHeader(context, 'Appearance'),
-            RadioGroup<ThemeMode>(
-              groupValue: s.themeMode,
-              onChanged: (mode) {
-                if (mode != null) _update(ref, s.copyWith(themeMode: mode));
-              },
-              child: const Column(
-                children: [
-                  RadioListTile<ThemeMode>(title: Text('System'), value: ThemeMode.system),
-                  RadioListTile<ThemeMode>(title: Text('Light'), value: ThemeMode.light),
-                  RadioListTile<ThemeMode>(title: Text('Dark'), value: ThemeMode.dark),
-                ],
+              _divider(context),
+              _row(
+                context,
+                icon: Icons.audiotrack_outlined,
+                title: 'Format',
+                trailing: DropdownButton<ExportFormat>(
+                  value: s.defaultExportFormat,
+                  underline: const SizedBox.shrink(),
+                  items: [for (final f in ExportFormat.values) DropdownMenuItem(value: f, child: Text(f.label))],
+                  onChanged: (f) {
+                    if (f != null) _update(ref, s.copyWith(defaultExportFormat: f));
+                  },
+                ),
               ),
-            ),
-            const Divider(),
-            _sectionHeader(context, 'General'),
-            SwitchListTile(
-              secondary: const Icon(Icons.open_in_new),
-              title: const Text('Auto-open output folder'),
-              subtitle: const Text('Reveal the file after export'),
-              value: s.autoOpenOutputFolder,
-              onChanged: (v) => _update(ref, s.copyWith(autoOpenOutputFolder: v)),
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.bug_report_outlined),
-              title: const Text('Enable logging'),
-              subtitle: const Text('Record diagnostics for troubleshooting'),
-              value: s.loggingEnabled,
-              onChanged: (v) => _update(ref, s.copyWith(loggingEnabled: v)),
-            ),
-            const Divider(),
-            _sectionHeader(context, 'Storage'),
-            ListTile(
-              leading: const Icon(Icons.cleaning_services_outlined),
-              title: const Text('Clear cache'),
-              subtitle: const Text('Remove temporary preview files'),
-              onTap: () => _clearCache(context, ref),
-            ),
-            ListTile(
-              leading: Icon(Icons.restart_alt, color: Theme.of(context).colorScheme.error),
-              title: Text('Reset app',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              subtitle: const Text('Restore defaults and clear all data'),
-              onTap: () => _resetApp(context, ref),
+            ]),
+            _sectionLabel(context, 'Appearance'),
+            _card(context, [
+              Padding(
+                padding: const EdgeInsets.all(Spacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Theme', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                    const SizedBox(height: Spacing.sm + 4),
+                    _themeSegment(context, ref, s),
+                  ],
+                ),
+              ),
+            ]),
+            _sectionLabel(context, 'General'),
+            _card(context, [
+              SwitchListTile(
+                secondary: const Icon(Icons.open_in_new),
+                title: const Text('Auto-open output folder'),
+                subtitle: const Text('Reveal the file after export'),
+                value: s.autoOpenOutputFolder,
+                onChanged: (v) => _update(ref, s.copyWith(autoOpenOutputFolder: v)),
+              ),
+              _divider(context),
+              SwitchListTile(
+                secondary: const Icon(Icons.bug_report_outlined),
+                title: const Text('Enable logging'),
+                subtitle: const Text('Record diagnostics for troubleshooting'),
+                value: s.loggingEnabled,
+                onChanged: (v) => _update(ref, s.copyWith(loggingEnabled: v)),
+              ),
+            ]),
+            _sectionLabel(context, 'Storage'),
+            _card(context, [
+              _row(
+                context,
+                icon: Icons.cleaning_services_outlined,
+                title: 'Clear cache',
+                subtitle: 'Remove temporary preview files',
+                onTap: () => _clearCache(context, ref),
+              ),
+            ]),
+            _sectionLabel(context, 'Danger zone', color: Theme.of(context).colorScheme.error),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                color: Theme.of(context).colorScheme.error.withValues(alpha: .09),
+                border: Border.all(color: Theme.of(context).colorScheme.error.withValues(alpha: .32)),
+              ),
+              child: _row(
+                context,
+                icon: Icons.warning_amber_rounded,
+                title: 'Reset app',
+                subtitle: 'Restore defaults and clear all data',
+                color: Theme.of(context).colorScheme.error,
+                onTap: () => _resetApp(context, ref),
+              ),
             ),
           ],
         ),
@@ -112,35 +130,127 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// Account section — sign in when signed out; profile summary, edit, and
-  /// sign out when signed in. Sign-in is optional (SRS §11).
-  List<Widget> _accountTiles(BuildContext context, WidgetRef ref, AuthUser? user) {
+  Widget _accountCard(BuildContext context, WidgetRef ref, AuthUser? user) {
     if (user == null) {
-      return [
-        ListTile(
-          leading: const Icon(Icons.login),
-          title: const Text('Sign in with Google'),
-          subtitle: const Text('Personalise the app and manage your profile'),
-          trailing: const Icon(Icons.chevron_right),
+      return _card(context, [
+        _row(
+          context,
+          icon: Icons.login,
+          title: 'Sign in with Google',
+          subtitle: 'Personalise the app and manage your profile',
           onTap: () => context.push(Routes.login),
         ),
-      ];
+      ]);
     }
-    return [
-      ListTile(
-        leading: UserAvatar(user: user, radius: 22),
-        title: Text(user.effectiveName),
-        subtitle: Text(user.email),
-        trailing: const Icon(Icons.edit_outlined),
-        onTap: () => context.push(Routes.editProfile),
+    return _card(context, [
+      Padding(
+        padding: const EdgeInsets.all(Spacing.md),
+        child: Row(
+          children: [
+            UserAvatar(user: user, radius: 28),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(user.effectiveName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  Text(user.email, style: TextStyle(fontSize: 13, color: context.appColors.textSecondary)),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.push(Routes.editProfile),
+              child: const Text('Edit'),
+            ),
+          ],
+        ),
       ),
-      ListTile(
-        leading: const Icon(Icons.logout),
-        title: const Text('Sign out'),
-        onTap: () => _signOut(context, ref),
-      ),
-    ];
+      _divider(context),
+      _row(context, icon: Icons.logout, title: 'Sign out', onTap: () => _signOut(context, ref)),
+    ]);
   }
+
+  Widget _themeSegment(BuildContext context, WidgetRef ref, AppSettings s) {
+    final options = [(ThemeMode.system, 'System'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (final (mode, label) in options)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => _update(ref, s.copyWith(themeMode: mode)),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: s.themeMode == mode ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: s.themeMode == mode ? Colors.white : context.appColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, List<Widget> children) => Container(
+        margin: const EdgeInsets.only(bottom: Spacing.lg),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          color: Theme.of(context).cardTheme.color,
+          border: Border.all(color: context.appColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      );
+
+  Widget _row(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    Color? color,
+    VoidCallback? onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: color ?? context.appColors.textSecondary),
+      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: trailing ?? (onTap == null ? null : Icon(Icons.chevron_right, color: color)),
+      onTap: onTap,
+    );
+  }
+
+  Widget _divider(BuildContext context) => Divider(height: 1, color: context.appColors.border);
+
+  Widget _sectionLabel(BuildContext context, String text, {Color? color}) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, Spacing.sm),
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .6,
+            color: color ?? context.appColors.textSecondary,
+          ),
+        ),
+      );
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
@@ -178,16 +288,14 @@ class SettingsScreen extends ConsumerWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Reset'),
           ),
         ],
       ),
     );
-    if ((ok ?? false)) {
+    if (ok ?? false) {
       await ref.read(maintenanceServiceProvider).resetApp();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -196,15 +304,4 @@ class SettingsScreen extends ConsumerWidget {
       }
     }
   }
-
-  Widget _sectionHeader(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(
-          text.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 1.2,
-              ),
-        ),
-      );
 }

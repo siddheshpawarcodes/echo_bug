@@ -10,6 +10,7 @@ import '../features/home/home_screen.dart';
 import '../features/processing/processing_screen.dart';
 import '../features/profile_wizard/profile_wizard_screen.dart';
 import '../features/profiles/profiles_screen.dart';
+import '../features/record/record_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../shared/main_shell.dart';
 
@@ -18,6 +19,7 @@ abstract class Routes {
   static const home = '/';
   static const profiles = '/profiles';
   static const history = '/history';
+  static const record = '/record';
   static const settings = '/settings';
   static const processing = '/processing'; // + /:jobId
   static const profileEdit = '/profiles/edit'; // + /:id (optional)
@@ -82,6 +84,14 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: Routes.settings,
               builder: (context, state) => const SettingsScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.record,
+              builder: (context, state) => const RecordScreen(),
             ),
           ],
         ),
