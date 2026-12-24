@@ -29,7 +29,14 @@ class EchoBugApp extends ConsumerWidget {
     // the normal app. While settings are still loading, hold on a blank frame
     // rather than flashing the router first.
     if (settingsAsync.isLoading) {
-      return const MaterialApp(debugShowCheckedModeBanner: false, home: SizedBox.shrink());
+      // Needs the app theme: the next frame still paints with it, and screens require AppColors.
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+        home: const SizedBox.shrink(),
+      );
     }
     if (settingsAsync.valueOrNull?.hasSeenOnboarding == false) {
       return MaterialApp(

@@ -57,12 +57,14 @@ void main() {
         child: const EchoBugApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    // Not pumpAndSettle: the equalizer bars animate forever, so it never settles.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
 
-    // New Home (P5): file selector, profile dropdown, Apply/Preview.
-    expect(find.text('No file selected'), findsOneWidget);
-    expect(find.text('Apply'), findsOneWidget);
-    expect(find.text('Preview'), findsOneWidget);
+    // Home with no file picked yet: the single-file card with its Start button.
+    expect(find.text('SINGLE FILE'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
   });
