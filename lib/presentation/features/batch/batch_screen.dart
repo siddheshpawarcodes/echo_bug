@@ -9,6 +9,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/batch_progress.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
+import '../../shared/cover_image_card.dart';
+import '../../shared/navigation/navigation_dialogs.dart';
+import '../../shared/navigation/processing_status.dart';
 import 'batch_controller.dart';
 import 'batch_state.dart';
 
@@ -105,8 +108,22 @@ class _SelectionView extends ConsumerWidget {
           },
         ),
         const SizedBox(height: Spacing.md),
+        CoverImageCard(
+          path: state.thumbnailPath,
+          onPick: controller.pickThumbnail,
+          onClear: controller.clearThumbnail,
+        ),
+        const SizedBox(height: Spacing.md),
         FilledButton.icon(
-          onPressed: (state.files.isNotEmpty && selected != null) ? () => controller.start(selected) : null,
+          onPressed: (state.files.isNotEmpty && selected != null)
+              ? () {
+                  if (anyEngineActive(ref)) {
+                    showAlreadyRunningMessage(context);
+                  } else {
+                    controller.start(selected);
+                  }
+                }
+              : null,
           icon: const Icon(Icons.auto_fix_high),
           label: Text('Apply to ${state.files.length} file${state.files.length == 1 ? '' : 's'}'),
         ),

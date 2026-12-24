@@ -16,12 +16,16 @@ import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../domain/entities/history_entry.dart';
 import '../../router/app_router.dart';
+import '../../shared/audio_seek_bar.dart';
+import '../../shared/cover_image_card.dart';
+import '../../shared/navigation/navigation_dialogs.dart';
+import '../../shared/navigation/processing_status.dart';
 import '../../shared/equalizer_bars.dart';
 import '../../shared/theme_toggle_button.dart';
 import '../../shared/user_avatar.dart';
 import '../batch/batch_controller.dart';
 import '../dataset_batch/dataset_batch_controller.dart';
-import '../processing/processing_screen.dart';
+import '../processing/single_apply_controller.dart';
 import 'home_controller.dart';
 
 /// Home — "Launchpad": quick-start hero for a single file, shortcuts into
@@ -37,6 +41,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _player = AudioPlayer();
   String? _playingId;
   bool _previewBusy = false;
+  bool _hasPreview = false;
+
+  /// Optional cover art embedded in this export.
+  String? _thumbnailPath;
 
   @override
   void dispose() {
@@ -51,7 +59,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
     await _player.setFilePath(path);
-    setState(() => _playingId = id);
+    // The player is shared, so the preview bar no longer refers to what's loaded.
+    setState(() {
+      _playingId = id;
+      _hasPreview = false;
+    });
     unawaited(_player.play());
     _player.playerStateStream.firstWhere((s) => s.processingState == ProcessingState.completed).then((_) {
       if (mounted && _playingId == id) setState(() => _playingId = null);
@@ -83,6 +95,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               error: (e, _) => Text('Could not load backdrops: $e'),
               data: (profiles) => _heroCard(home, profiles, colors),
             ),
+            if (home.file != null) ...[
+              const SizedBox(height: Spacing.md),
+              CoverImageCard(
+                path: _thumbnailPath,
+                onPick: _pickThumbnail,
+                onClear: () => setState(() => _thumbnailPath = null),
+              ),
+            ],
+            if (_hasPreview) ...[
+              const SizedBox(height: Spacing.sm),
+              _previewPlayer(),
+            ],
             const SizedBox(height: Spacing.md),
             _quickActionsRow(context),
             const SizedBox(height: Spacing.lg),
@@ -259,12 +283,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _preview(HomeState home, BackgroundProfile? profile) async {
     if (home.file == null || profile == null) return;
     setState(() => _previewBusy = true);
-    final result = await ref.read(generatePreviewUseCaseProvider).call(home.file!, profile);
+    final result = await ref
+        .read(generatePreviewUseCaseProvider)
+        .call(home.file!, profile.copyWith(coverImagePath: _thumbnailPath));
     if (!mounted) return;
     setState(() => _previewBusy = false);
     await result.fold(
       (path) async {
         await _player.setFilePath(path);
+        if (!mounted) return;
+        setState(() {
+          _playingId = null;
+          _hasPreview = true;
+        });
         await _player.play();
       },
       (failure) async =>
@@ -274,20 +305,74 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _apply(HomeState home, BackgroundProfile? profile) {
     if (home.file == null || profile == null) return;
-    context.push(Routes.processing, extra: ApplyArgs(source: home.file!, profile: profile));
+    // One engine at a time, including a run still finishing in the background.
+    if (anyEngineActive(ref)) {
+      showAlreadyRunningMessage(context);
+      return;
+    }
+    ref.read(singleApplyControllerProvider.notifier).start(
+          ApplyArgs(source: home.file!, profile: profile.copyWith(coverImagePath: _thumbnailPath)),
+        );
+    context.push(Routes.processing);
+  }
+
+  Future<void> _pickThumbnail() async {
+    final path = await ref.read(filePickServiceProvider).pickImagePath();
+    if (path != null && mounted) setState(() => _thumbnailPath = path);
+  }
+
+  Widget _previewPlayer() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.sm),
+        child: Row(
+          children: [
+            StreamBuilder<PlayerState>(
+              stream: _player.playerStateStream,
+              builder: (context, snap) {
+                final playing = (snap.data?.playing ?? false) &&
+                    snap.data?.processingState != ProcessingState.completed;
+                return IconButton(
+                  tooltip: playing ? 'Pause preview' : 'Play preview',
+                  iconSize: 40,
+                  icon: Icon(playing ? Icons.pause_circle : Icons.play_circle),
+                  onPressed: () async {
+                    if (playing) return _player.pause();
+                    if (_player.processingState == ProcessingState.completed) {
+                      await _player.seek(Duration.zero);
+                    }
+                    await _player.play();
+                  },
+                );
+              },
+            ),
+            Expanded(
+              child: AudioSeekBar(
+                positionStream: _player.positionStream,
+                durationStream: _player.durationStream,
+                onSeek: _player.seek,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _runningJobBanner() {
     final batch = ref.watch(batchControllerProvider);
     final dataset = ref.watch(datasetBatchControllerProvider);
-    if (!batch.running && !dataset.running) return const SizedBox.shrink();
+    final single = ref.watch(singleApplyControllerProvider).running;
+    if (!single && !batch.running && !dataset.running) return const SizedBox.shrink();
 
-    final label = batch.running && dataset.running
+    final label = single
+        ? 'Processing your recording'
+        : batch.running && dataset.running
         ? 'Batch and dataset jobs running'
         : batch.running
             ? 'Batch processing running'
             : 'Dataset processing running';
-    final route = batch.running ? Routes.batch : Routes.datasetBatch;
+    final route = single ? Routes.processing : (batch.running ? Routes.batch : Routes.datasetBatch);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.md),

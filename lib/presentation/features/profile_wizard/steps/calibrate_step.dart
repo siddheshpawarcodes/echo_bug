@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../domain/entities/audio_file_ref.dart';
 import '../../../../domain/entities/background_profile.dart';
 import '../../../../domain/entities/enums.dart';
+import '../../../shared/audio_seek_bar.dart';
 import '../calibration_preview_controller.dart';
 import '../profile_wizard_controller.dart';
 
@@ -21,6 +22,16 @@ class CalibrateStep extends ConsumerWidget {
     final draft = ref.watch(profileWizardControllerProvider(profileId)).draft;
     final preview = ref.watch(calibrationPreviewControllerProvider);
 
+    // Confirm to the user once a Refresh finishes rendering (design §4).
+    ref.listen(calibrationPreviewControllerProvider, (prev, next) {
+      if (prev?.status == PreviewStatus.refreshing &&
+          next.status == PreviewStatus.ready) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Preview updated successfully')),
+        );
+      }
+    });
+
     return ListView(
       padding: const EdgeInsets.all(Spacing.md),
       children: [
@@ -36,7 +47,7 @@ class CalibrateStep extends ConsumerWidget {
           divisions: 100,
           onChanged: (v) => ctrl.setVoiceVolume(v.round()),
         ),
-        const SizedBox(height: Spacing.md),
+        Spacing.md.verticalSpace,
         _sliderRow(
           context,
           label: 'Background music volume',
@@ -47,7 +58,7 @@ class CalibrateStep extends ConsumerWidget {
           divisions: 100,
           onChanged: (v) => ctrl.setVolume(v.round()),
         ),
-        const SizedBox(height: Spacing.md),
+        Spacing.md.verticalSpace,
         _label(context, 'Noise reduction'),
         SegmentedButton<NoiseLevel>(
           segments: [
@@ -57,7 +68,7 @@ class CalibrateStep extends ConsumerWidget {
           selected: {draft.noiseReduction},
           onSelectionChanged: (s) => ctrl.setNoise(s.first),
         ),
-        const SizedBox(height: Spacing.md),
+        Spacing.md.verticalSpace,
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Voice enhancement'),
@@ -65,6 +76,39 @@ class CalibrateStep extends ConsumerWidget {
           value: draft.voiceEnhancementEnabled,
           onChanged: ctrl.setEnhancement,
         ),
+        Spacing.sm.verticalSpace,
+        _label(context, 'Tone EQ'),
+        _sliderRow(
+          context,
+          label: 'Bass',
+          display: _db(draft.eqBassDb),
+          value: draft.eqBassDb,
+          min: -12,
+          max: 12,
+          divisions: 24,
+          onChanged: ctrl.setEqBass,
+        ),
+        _sliderRow(
+          context,
+          label: 'Mid',
+          display: _db(draft.eqMidDb),
+          value: draft.eqMidDb,
+          min: -12,
+          max: 12,
+          divisions: 24,
+          onChanged: ctrl.setEqMid,
+        ),
+        _sliderRow(
+          context,
+          label: 'Treble',
+          display: _db(draft.eqTrebleDb),
+          value: draft.eqTrebleDb,
+          min: -12,
+          max: 12,
+          divisions: 24,
+          onChanged: ctrl.setEqTreble,
+        ),
+        Spacing.md.verticalSpace,
         _label(context, 'Ducking'),
         SegmentedButton<DuckingStrength>(
           segments: [
@@ -74,7 +118,7 @@ class CalibrateStep extends ConsumerWidget {
           selected: {draft.ducking},
           onSelectionChanged: (s) => ctrl.setDucking(s.first),
         ),
-        const SizedBox(height: Spacing.md),
+        Spacing.md.verticalSpace,
         _sliderRow(
           context,
           label: 'Fade in',
@@ -111,85 +155,185 @@ class CalibrateStep extends ConsumerWidget {
           selected: {draft.exportFormat},
           onSelectionChanged: (s) => ctrl.setFormat(s.first),
         ),
-        const SizedBox(height: Spacing.md),
+        if (draft.exportFormat != ExportFormat.wav) ...[
+          Spacing.md.verticalSpace,
+          _label(context, 'Bitrate'),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 128, label: Text('128k')),
+              ButtonSegment(value: 192, label: Text('192k')),
+              ButtonSegment(value: 256, label: Text('256k')),
+              ButtonSegment(value: 320, label: Text('320k')),
+            ],
+            selected: {_effectiveBitrate(draft)},
+            onSelectionChanged: (s) => ctrl.setBitrate(s.first),
+          ),
+        ],
+        Spacing.md.verticalSpace,
         _estimatedOutput(context, draft),
       ],
     );
   }
 
+  /// The professional preview panel (design §2–§5, §7). Renders strictly from
+  /// [preview].status so the controls and the audio engine can never desync; the
+  /// out-of-date badge is layered on top by comparing the live draft against the
+  /// rendered preview's settings.
   Widget _previewBar(
     BuildContext context,
     WidgetRef ref,
     BackgroundProfile draft,
     PreviewState preview,
   ) {
+    final scheme = Theme.of(context).colorScheme;
+    final notifier = ref.read(calibrationPreviewControllerProvider.notifier);
     final sample = draft.calibrationVoiceSamplePath;
-    final canPreview = sample != null && !preview.generating;
+    final outOfDate = preview.hasPreview && notifier.isStale(draft);
+
+    final Widget body;
+    switch (preview.status) {
+      case PreviewStatus.idle:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              sample == null
+                  ? 'Add a calibration voice sample (Step 3) to preview.'
+                  : 'Generate a preview to hear your settings applied to the '
+                      'sample.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Spacing.sm.verticalSpace,
+            FilledButton.icon(
+              onPressed: sample == null ? null : () => notifier.generate(draft),
+              icon: const Icon(Icons.graphic_eq),
+              label: const Text('Generate Preview'),
+            ),
+          ],
+        );
+      case PreviewStatus.generating:
+        body = _loadingRow(context, 'Generating preview…');
+      case PreviewStatus.refreshing:
+        body = _loadingRow(context, 'Refreshing preview…');
+      case PreviewStatus.error:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              preview.error ?? 'Preview failed.',
+              style: TextStyle(color: scheme.error),
+            ),
+            Spacing.sm.verticalSpace,
+            OutlinedButton.icon(
+              onPressed: sample == null ? null : () => notifier.generate(draft),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        );
+      case PreviewStatus.ready:
+      case PreviewStatus.playing:
+      case PreviewStatus.paused:
+      case PreviewStatus.stopped:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IconButton.filled(
+                  onPressed: notifier.togglePlay,
+                  tooltip: preview.isPlaying ? 'Pause' : 'Play',
+                  icon: Icon(preview.isPlaying
+                      ? Icons.pause
+                      : Icons.play_arrow),
+                ),
+                Spacing.sm.horizontalSpace,
+                IconButton.filledTonal(
+                  onPressed: notifier.stop,
+                  tooltip: 'Stop',
+                  icon: const Icon(Icons.stop),
+                ),
+                const Spacer(),
+                IconButton.filledTonal(
+                  onPressed: () => notifier.refresh(draft),
+                  tooltip: 'Refresh preview',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            Spacing.xs.verticalSpace,
+            AudioSeekBar(
+              positionStream: notifier.positionStream,
+              durationStream: notifier.durationStream,
+              onSeek: notifier.seek,
+            ),
+            if (outOfDate) ...[
+              Spacing.sm.verticalSpace,
+              _outOfDateBadge(context, () => notifier.refresh(draft)),
+            ],
+          ],
+        );
+    }
+
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer,
+      color: scheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(Spacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Live preview (first 15s)',
-                style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: Spacing.xs),
-            Text(
-              sample == null
-                  ? 'Add a calibration voice sample (Step 3) to preview.'
-                  : 'Hear your settings applied to the sample.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            if (preview.error != null) ...[
-              const SizedBox(height: Spacing.xs),
-              Text(preview.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-            const SizedBox(height: Spacing.sm),
             Row(
               children: [
-                FilledButton.icon(
-                  onPressed: canPreview
-                      ? () => ref
-                          .read(calibrationPreviewControllerProvider.notifier)
-                          .preview(
-                            AudioFileRef(
-                              path: sample,
-                              name: sample.split('/').last,
-                              ext: sample.split('.').last.toLowerCase(),
-                            ),
-                            draft,
-                          )
-                      : null,
-                  icon: preview.generating
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.play_arrow),
-                  label: Text(preview.generating ? 'Generating…' : 'Preview'),
-                ),
-                if (preview.hasPreview && !preview.generating) ...[
-                  const SizedBox(width: Spacing.sm),
-                  IconButton(
-                    onPressed: () => ref
-                        .read(calibrationPreviewControllerProvider.notifier)
-                        .togglePlay(),
-                    icon: Icon(preview.playing ? Icons.pause : Icons.play_arrow),
-                  ),
-                ],
+                Icon(Icons.equalizer,
+                    size: 18, color: scheme.onPrimaryContainer),
+                Spacing.xs.horizontalSpace,
+                Text('Preview',
+                    style: Theme.of(context).textTheme.titleSmall),
               ],
             ),
-            if (preview.hasPreview && !preview.generating) ...[
-              const SizedBox(height: Spacing.xs),
-              _PreviewSeekBar(
-                controller:
-                    ref.read(calibrationPreviewControllerProvider.notifier),
-              ),
-            ],
+            Spacing.sm.verticalSpace,
+            body,
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _loadingRow(BuildContext context, String text) => Row(
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          Spacing.sm.horizontalSpace,
+          Text(text, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      );
+
+  /// Warning shown when DSP settings changed after the preview was rendered, so
+  /// the user can't mistake the loaded clip for the latest configuration.
+  Widget _outOfDateBadge(BuildContext context, VoidCallback onRefresh) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Spacing.sm, Spacing.xs, Spacing.xs, Spacing.xs),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded,
+              size: 16, color: scheme.onErrorContainer),
+          Spacing.xs.horizontalSpace,
+          Expanded(
+            child: Text(
+              'Preview needs regeneration',
+              style: TextStyle(color: scheme.onErrorContainer, fontSize: 12),
+            ),
+          ),
+          TextButton(onPressed: onRefresh, child: const Text('Refresh')),
+        ],
       ),
     );
   }
@@ -202,7 +346,10 @@ class CalibrateStep extends ConsumerWidget {
       'Ducking: ${draft.ducking.label}',
       'Enhance: ${draft.voiceEnhancementEnabled ? 'on' : 'off'}',
       'Normalize: ${draft.normalizationEnabled ? 'on' : 'off'}',
+      if (draft.eqBassDb != 0 || draft.eqMidDb != 0 || draft.eqTrebleDb != 0)
+        'EQ: ${_db(draft.eqBassDb)} / ${_db(draft.eqMidDb)} / ${_db(draft.eqTrebleDb)}',
       'Format: ${draft.exportFormat.label}',
+      if (draft.exportFormat != ExportFormat.wav) 'Bitrate: ${_effectiveBitrate(draft)}k',
     ];
     return Card(
       child: Padding(
@@ -212,7 +359,7 @@ class CalibrateStep extends ConsumerWidget {
           children: [
             Text('Estimated output settings',
                 style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: Spacing.xs),
+            Spacing.xs.verticalSpace,
             Text(lines.join('  ·  '),
                 style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -225,6 +372,15 @@ class CalibrateStep extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: Spacing.sm),
         child: Text(text, style: Theme.of(context).textTheme.titleSmall),
       );
+
+  /// Signed dB display for an EQ band ("+3 dB", "0 dB", "-2 dB").
+  String _db(double v) =>
+      v == 0 ? '0 dB' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} dB';
+
+  /// Bitrate currently in effect for the lossy-format selector: the explicit
+  /// override if set, else the per-codec default the engine would use.
+  int _effectiveBitrate(BackgroundProfile draft) =>
+      draft.audioBitrateKbps ?? (draft.exportFormat == ExportFormat.aac ? 256 : 320);
 
   Widget _sliderRow(
     BuildContext context, {
@@ -256,89 +412,5 @@ class CalibrateStep extends ConsumerWidget {
         ),
       ],
     );
-  }
-}
-
-/// Real-time scrub bar for the live preview. Tracks the player's position via
-/// [CalibrationPreviewController.positionStream] and lets the user seek. Local
-/// [_dragValue] holds the thumb while dragging so position ticks don't fight the
-/// gesture; it's committed on release.
-class _PreviewSeekBar extends StatefulWidget {
-  const _PreviewSeekBar({required this.controller});
-
-  final CalibrationPreviewController controller;
-
-  @override
-  State<_PreviewSeekBar> createState() => _PreviewSeekBarState();
-}
-
-class _PreviewSeekBarState extends State<_PreviewSeekBar> {
-  double? _dragValue;
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<Duration?>(
-      stream: widget.controller.durationStream,
-      builder: (context, durSnap) {
-        final duration = durSnap.data ?? Duration.zero;
-        final maxMs = duration.inMilliseconds.toDouble();
-        return StreamBuilder<Duration>(
-          stream: widget.controller.positionStream,
-          builder: (context, posSnap) {
-            final position = posSnap.data ?? Duration.zero;
-            final posMs = position.inMilliseconds.toDouble();
-            final value = (_dragValue ?? posMs).clamp(0.0, maxMs <= 0 ? 1.0 : maxMs);
-            final shown = _dragValue == null
-                ? position
-                : Duration(milliseconds: _dragValue!.round());
-            return Column(
-              children: [
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 2,
-                    thumbShape:
-                        const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape:
-                        const RoundSliderOverlayShape(overlayRadius: 14),
-                  ),
-                  child: Slider(
-                    value: value,
-                    max: maxMs <= 0 ? 1.0 : maxMs,
-                    onChanged: maxMs <= 0
-                        ? null
-                        : (v) => setState(() => _dragValue = v),
-                    onChangeEnd: maxMs <= 0
-                        ? null
-                        : (v) async {
-                            await widget.controller
-                                .seek(Duration(milliseconds: v.round()));
-                            if (mounted) setState(() => _dragValue = null);
-                          },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(_formatDuration(shown),
-                          style: Theme.of(context).textTheme.bodySmall),
-                      Text(_formatDuration(duration),
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  String _formatDuration(Duration d) {
-    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
   }
 }

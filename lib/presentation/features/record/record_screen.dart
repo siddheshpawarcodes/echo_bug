@@ -10,8 +10,12 @@ import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../router/app_router.dart';
+import '../../shared/audio_seek_bar.dart';
 import '../../shared/equalizer_bars.dart';
-import '../processing/processing_screen.dart';
+import '../../shared/navigation/navigation_dialogs.dart';
+import '../../shared/navigation/processing_status.dart';
+import '../processing/processing_queue_controller.dart';
+import '../processing/single_apply_controller.dart';
 import 'record_controller.dart';
 import 'record_state.dart';
 
@@ -180,6 +184,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             onPressed: path == null ? null : () => _togglePreviewPlayback(path),
           ),
         ),
+        AudioSeekBar(
+          positionStream: _player.positionStream,
+          durationStream: _player.durationStream,
+          onSeek: _player.seek,
+        ),
         const SizedBox(height: Spacing.sm),
         Text('Preview with the selected Backdrop applied', textAlign: TextAlign.center),
         const SizedBox(height: Spacing.xl),
@@ -187,6 +196,12 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           onPressed: state.canUse ? () => _useRecording(state) : null,
           icon: const Icon(Icons.auto_fix_high_rounded),
           label: const Text('Use this'),
+        ),
+        const SizedBox(height: Spacing.sm),
+        FilledButton.tonalIcon(
+          onPressed: state.canUse ? () => _processInBackground(state) : null,
+          icon: const Icon(Icons.queue_rounded),
+          label: const Text('Process in background'),
         ),
         const SizedBox(height: Spacing.sm),
         OutlinedButton.icon(
@@ -240,14 +255,44 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     );
   }
 
-  void _useRecording(RecordState state) {
-    final profileId = state.profileId;
-    final file = state.recordedFile;
-    if (file == null || profileId == null) return;
+  BackgroundProfile? _selectedProfile(RecordState state) {
     final profiles = ref.read(profilesProvider).valueOrNull ?? const <BackgroundProfile>[];
-    final profile = profiles.where((p) => p.id == profileId).firstOrNull;
-    if (profile == null) return;
-    context.push(Routes.processing, extra: ApplyArgs(source: file, profile: profile));
+    return profiles.where((p) => p.id == state.profileId).firstOrNull;
+  }
+
+  void _useRecording(RecordState state) {
+    final file = state.recordedFile;
+    final profile = _selectedProfile(state);
+    if (file == null || profile == null) return;
+    if (anyEngineActive(ref)) {
+      showAlreadyRunningMessage(context);
+      return;
+    }
+    ref.read(singleApplyControllerProvider.notifier).start(ApplyArgs(source: file, profile: profile));
+    _release();
+    context.push(Routes.processing);
+  }
+
+  /// Queues the take and frees the screen so the user can record again.
+  void _processInBackground(RecordState state) {
+    final file = state.recordedFile;
+    final profile = _selectedProfile(state);
+    if (file == null || profile == null) return;
+    if (otherEngineActive(ref, excluding: ProcessingEngine.batchQueue)) {
+      showAlreadyRunningMessage(context);
+      return;
+    }
+    ref.read(processingQueueProvider.notifier).enqueue(file, profile);
+    _release();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added "${profile.name}" edit to the background queue.')),
+    );
+  }
+
+  void _release() {
+    _player.stop();
+    setState(() => _playing = false);
+    ref.read(recordControllerProvider.notifier).handOff();
   }
 
   String _formatElapsed(Duration d) {

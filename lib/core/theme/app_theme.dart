@@ -123,6 +123,9 @@ TextStyle appMono(BuildContext context, {double? fontSize, FontWeight? fontWeigh
 class AppTheme {
   AppTheme._();
 
+  /// Public so the music player can derive its scheme from the brand color.
+  static const Color brandSeed = AppColors._primary;
+
   static ThemeData get light => _build(Brightness.light);
   static ThemeData get dark => _build(Brightness.dark);
 

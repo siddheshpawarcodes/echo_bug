@@ -91,8 +91,8 @@ class FfmpegAudioProcessor implements AudioProcessorPort {
     final command = _builder.build(
       voicePath: request.source.path,
       musicPath: request.profile.musicFilePath,
-      // Embed cover art on full renders only; previews (trimmed) skip it to
-      // stay fast and avoid touching the image for a throwaway sample.
+      // Embed cover art only on full-length renders (trim == null); a trimmed
+      // slice skips it to stay fast and avoid touching the image needlessly.
       coverImagePath: request.trim == null ? request.profile.coverImagePath : null,
       outputPath: request.outputPath,
       profile: request.profile,
@@ -100,13 +100,19 @@ class FfmpegAudioProcessor implements AudioProcessorPort {
       trim: request.trim,
     );
 
-    AppLogger.d('FFmpeg args: ${command.arguments.join(' ')}');
+    AppLogger.i('FFMPEG_COMMAND job=${request.jobId}: '
+        'ffmpeg ${command.arguments.join(' ')}');
 
+    final stopwatch = Stopwatch()..start();
     try {
       final session = await FFmpegKit.executeWithArgumentsAsync(
         command.arguments,
         (session) async {
+          stopwatch.stop();
           final code = await session.getReturnCode();
+          AppLogger.i('PROCESS_EXIT_CODE=${code?.getValue()} '
+              'PROCESS_DURATION=${stopwatch.elapsedMilliseconds}ms '
+              'job=${request.jobId}');
           if (ReturnCode.isSuccess(code)) {
             controller.add(
               const ProcessingProgress(stage: JobStage.completed, progress: 1),
@@ -135,7 +141,10 @@ class FfmpegAudioProcessor implements AudioProcessorPort {
         },
       );
       _sessions[request.jobId] = session.getSessionId() ?? -1;
+      AppLogger.i('PROCESS_STARTED sessionId=${session.getSessionId()} '
+          'job=${request.jobId}');
     } catch (e) {
+      AppLogger.e('PROCESS_START_FAILED job=${request.jobId}: $e');
       controller.addError(FfmpegFailure(debugDetail: e.toString()));
       await controller.close();
     }

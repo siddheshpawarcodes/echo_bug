@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/di/repository_providers.dart';
@@ -88,7 +89,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isNew ? 'New Profile' : 'Edit Profile'),
+        title: Text(_isNew ? 'New Backdrop' : 'Edit Backdrop'),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -102,22 +103,22 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
           TextField(
             controller: _nameController,
             decoration: const InputDecoration(
-              labelText: 'Profile name',
+              labelText: 'Backdrop name',
               hintText: 'e.g. Corporate',
             ),
             textInputAction: TextInputAction.done,
           ),
-          const SizedBox(height: Spacing.lg),
+          Spacing.lg.verticalSpace,
           _musicPicker(),
-          const SizedBox(height: Spacing.md),
+          Spacing.md.verticalSpace,
           CoverImageCard(
             path: _draft.coverImagePath,
             onPick: _pickCover,
             onClear: () => setState(() => _draft = _draft.copyWith(coverImagePath: null)),
           ),
-          const SizedBox(height: Spacing.lg),
+          Spacing.lg.verticalSpace,
           _coverPicker(),
-          const SizedBox(height: Spacing.lg),
+          Spacing.lg.verticalSpace,
           _slider(
             label: 'Audio volume',
             value: _draft.voiceVolume.toDouble(),
@@ -127,7 +128,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             display: '${_draft.voiceVolume}%',
             onChanged: (v) => setState(() => _draft = _draft.copyWith(voiceVolume: v.round())),
           ),
-          const SizedBox(height: Spacing.md),
+          Spacing.md.verticalSpace,
           _slider(
             label: 'Background music volume',
             value: _draft.musicVolume.toDouble(),
@@ -137,7 +138,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             display: '${_draft.musicVolume}%',
             onChanged: (v) => setState(() => _draft = _draft.copyWith(musicVolume: v.round())),
           ),
-          const SizedBox(height: Spacing.md),
+          Spacing.md.verticalSpace,
           _label('Noise reduction'),
           SegmentedButton<NoiseLevel>(
             segments: [
@@ -148,7 +149,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             onSelectionChanged: (s) =>
                 setState(() => _draft = _draft.copyWith(noiseReduction: s.first)),
           ),
-          const SizedBox(height: Spacing.md),
+          Spacing.md.verticalSpace,
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Voice enhancement'),
@@ -157,7 +158,36 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             onChanged: (v) =>
                 setState(() => _draft = _draft.copyWith(voiceEnhancementEnabled: v)),
           ),
-          const SizedBox(height: Spacing.sm),
+          Spacing.sm.verticalSpace,
+          _label('Tone EQ'),
+          _slider(
+            label: 'Bass',
+            value: _draft.eqBassDb,
+            min: -12,
+            max: 12,
+            divisions: 24,
+            display: _db(_draft.eqBassDb),
+            onChanged: (v) => setState(() => _draft = _draft.copyWith(eqBassDb: v)),
+          ),
+          _slider(
+            label: 'Mid',
+            value: _draft.eqMidDb,
+            min: -12,
+            max: 12,
+            divisions: 24,
+            display: _db(_draft.eqMidDb),
+            onChanged: (v) => setState(() => _draft = _draft.copyWith(eqMidDb: v)),
+          ),
+          _slider(
+            label: 'Treble',
+            value: _draft.eqTrebleDb,
+            min: -12,
+            max: 12,
+            divisions: 24,
+            display: _db(_draft.eqTrebleDb),
+            onChanged: (v) => setState(() => _draft = _draft.copyWith(eqTrebleDb: v)),
+          ),
+          Spacing.md.verticalSpace,
           _label('Ducking'),
           SegmentedButton<DuckingStrength>(
             segments: [
@@ -168,7 +198,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             onSelectionChanged: (s) =>
                 setState(() => _draft = _draft.copyWith(ducking: s.first)),
           ),
-          const SizedBox(height: Spacing.md),
+          Spacing.md.verticalSpace,
           _slider(
             label: 'Fade in',
             value: _draft.fadeInSeconds,
@@ -187,7 +217,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             display: '${_draft.fadeOutSeconds.toStringAsFixed(1)}s',
             onChanged: (v) => setState(() => _draft = _draft.copyWith(fadeOutSeconds: v)),
           ),
-          const SizedBox(height: Spacing.sm),
+          Spacing.sm.verticalSpace,
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Loudness normalization'),
@@ -196,7 +226,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             onChanged: (v) =>
                 setState(() => _draft = _draft.copyWith(normalizationEnabled: v)),
           ),
-          const SizedBox(height: Spacing.sm),
+          Spacing.sm.verticalSpace,
           _label('Output format'),
           SegmentedButton<ExportFormat>(
             segments: [
@@ -207,13 +237,28 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
             onSelectionChanged: (s) =>
                 setState(() => _draft = _draft.copyWith(exportFormat: s.first)),
           ),
-          const SizedBox(height: Spacing.xl),
+          if (_draft.exportFormat != ExportFormat.wav) ...[
+            Spacing.md.verticalSpace,
+            _label('Bitrate'),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 128, label: Text('128k')),
+                ButtonSegment(value: 192, label: Text('192k')),
+                ButtonSegment(value: 256, label: Text('256k')),
+                ButtonSegment(value: 320, label: Text('320k')),
+              ],
+              selected: {_effectiveBitrate(_draft)},
+              onSelectionChanged: (s) =>
+                  setState(() => _draft = _draft.copyWith(audioBitrateKbps: s.first)),
+            ),
+          ],
+          Spacing.xl.verticalSpace,
           FilledButton(
             onPressed: _saving ? null : _save,
             child: _saving
                 ? const SizedBox(
                     height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Save profile'),
+                : const Text('Save backdrop'),
           ),
         ],
       ),
@@ -277,7 +322,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
               children: [
                 Icon(Icons.info_outline,
                     size: 16, color: Theme.of(context).colorScheme.outline),
-                const SizedBox(width: Spacing.sm),
+                Spacing.sm.horizontalSpace,
                 Expanded(
                   child: Text(
                     'The thumbnail is embedded only when exporting to '
@@ -299,6 +344,15 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
         padding: const EdgeInsets.only(bottom: Spacing.sm),
         child: Text(text, style: Theme.of(context).textTheme.titleSmall),
       );
+
+  /// Signed dB display for an EQ band ("+3 dB", "0 dB", "-2 dB").
+  String _db(double v) =>
+      v == 0 ? '0 dB' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} dB';
+
+  /// Bitrate currently in effect for the lossy-format selector: the explicit
+  /// override if set, else the per-codec default the engine would use.
+  int _effectiveBitrate(BackgroundProfile draft) =>
+      draft.audioBitrateKbps ?? (draft.exportFormat == ExportFormat.aac ? 256 : 320);
 
   Widget _slider({
     required String label,

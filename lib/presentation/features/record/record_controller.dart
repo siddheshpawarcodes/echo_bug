@@ -116,6 +116,16 @@ class RecordController extends Notifier<RecordState> {
   /// Same as [reRecord] — an explicit "throw this away" action.
   Future<void> discard() => reRecord();
 
+  /// Returns to idle after the take was handed to a processing run: the
+  /// recording must stay on disk, only the preview render is deleted.
+  Future<void> handOff() async {
+    final preview = state.previewPath;
+    state = state.reset();
+    if (preview == null) return;
+    final f = File(preview);
+    if (await f.exists()) await f.delete();
+  }
+
   Future<void> _cleanupTempFiles() async {
     for (final path in [state.recordedFile?.path, state.previewPath]) {
       if (path == null) continue;

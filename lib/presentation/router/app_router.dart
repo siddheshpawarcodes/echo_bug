@@ -8,15 +8,19 @@ import '../features/dataset_batch/dataset_batch_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import '../features/player/player_screen.dart';
 import '../features/processing/processing_screen.dart';
 import '../features/profile_wizard/profile_wizard_screen.dart';
 import '../features/profiles/profiles_screen.dart';
 import '../features/record/record_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/splash/splash_screen.dart';
 import '../shared/main_shell.dart';
 
 /// Route path constants (SRS §12).
 abstract class Routes {
+  static const splash = '/splash'; // animated launch screen
+  static const player = '/player'; // music-player preview of finished files
   static const home = '/';
   static const profiles = '/profiles';
   static const history = '/history';
@@ -37,8 +41,13 @@ final _rootKey = GlobalKey<NavigatorState>();
 /// destinations, plus pushed routes for processing and the profile editor.
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootKey,
-  initialLocation: Routes.home,
+  initialLocation: Routes.splash,
   routes: [
+    GoRoute(
+      path: Routes.splash,
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) => const SplashScreen(),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShell(navigationShell: navigationShell),
@@ -102,7 +111,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: Routes.processing,
       parentNavigatorKey: _rootKey,
-      builder: (context, state) => ProcessingScreen(args: state.extra as ApplyArgs),
+      builder: (context, state) => const ProcessingScreen(),
     ),
     GoRoute(
       path: Routes.batch,
@@ -113,6 +122,12 @@ final GoRouter appRouter = GoRouter(
       path: Routes.datasetBatch,
       parentNavigatorKey: _rootKey,
       builder: (context, state) => const DatasetBatchScreen(),
+    ),
+    GoRoute(
+      path: Routes.player,
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) =>
+          PlayerScreen(initialTrackId: state.extra as String?),
     ),
     GoRoute(
       path: Routes.login,

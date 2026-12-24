@@ -52,13 +52,20 @@ class BatchController extends Notifier<BatchState> {
 
   void selectProfile(String id) => state = state.copyWith(profileId: id);
 
+  Future<void> pickThumbnail() async {
+    final path = await ref.read(filePickServiceProvider).pickImagePath();
+    if (path != null) state = state.copyWith(thumbnailPath: path);
+  }
+
+  void clearThumbnail() => state = state.clearedThumbnail();
+
   void start(BackgroundProfile profile) {
     _sub?.cancel();
     state = state.copyWith(running: true, progress: null);
     unawaited(ref.read(notificationServiceProvider).requestPermission());
 
     final files = List.of(state.files);
-    final stream = ref.read(processBatchUseCaseProvider).call(files, profile);
+    final stream = ref.read(processBatchUseCaseProvider).call(files, profile.copyWith(coverImagePath: state.thumbnailPath));
     _sub = stream.listen(
       (progress) => state = state.copyWith(progress: progress),
       onDone: () {

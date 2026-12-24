@@ -58,7 +58,8 @@ void main() {
       ),
     );
     // Not pumpAndSettle: the equalizer bars animate forever, so it never settles.
-    for (var i = 0; i < 5; i++) {
+    // 30 steps = 6s, enough for the splash (4s) to hand over to Home.
+    for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
 

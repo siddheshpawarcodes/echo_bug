@@ -49,15 +49,20 @@ class FilterGraphBuilder {
 
     if (hasMusic) {
       final volume = (profile.musicVolume / 100).toStringAsFixed(2);
+      // The music is opened with `-stream_loop -1`, so it is an INFINITE input.
+      // amix must therefore end with the VOICE, not the music: `duration=first`
+      // (the first amix input is the looped music) never ends, so a full render
+      // — which, unlike a preview, has no `-t` cap — would mux forever and the
+      // export would hang. `duration=shortest` ends at the finite voice track.
       if (profile.ducking == DuckingStrength.off) {
         parts.add('[0:a]$voiceChain[v]');
         parts.add('[1:a]volume=$volume[mus]');
-        parts.add('[mus][v]amix=inputs=2:duration=first:dropout_transition=0[mixed]');
+        parts.add('[mus][v]amix=inputs=2:duration=shortest:dropout_transition=0[mixed]');
       } else {
         parts.add('[0:a]$voiceChain,asplit=2[v_mix][v_sc]');
         parts.add('[1:a]volume=$volume[mus]');
         parts.add('[mus][v_sc]${_duckingFilter(profile.ducking)}[ducked]');
-        parts.add('[ducked][v_mix]amix=inputs=2:duration=first:dropout_transition=0[mixed]');
+        parts.add('[ducked][v_mix]amix=inputs=2:duration=shortest:dropout_transition=0[mixed]');
       }
     } else {
       parts.add('[0:a]$voiceChain[mixed]');
@@ -89,7 +94,7 @@ class FilterGraphBuilder {
       '-map', mapLabel,
       if (hasCover) ...['-map', '$coverIndex:v'],
       if (trim != null) ...['-t', _seconds(trim)],
-      ..._encoderArgsForExtension(outputPath),
+      ..._encoderArgsForExtension(outputPath, profile),
       if (hasCover) ..._coverArgsForExtension(outputPath),
       outputPath,
     ];
@@ -145,12 +150,34 @@ class FilterGraphBuilder {
         ..add('acompressor=threshold=-18dB:ratio=3:attack=5:release=60:makeup=2');
     }
 
+    // User tone EQ (3 bands). Each band is emitted only when non-zero so the
+    // default profile (all 0 dB) adds nothing — preserving the `anull` fast
+    // path and the existing no-filter behavior.
+    filters.addAll(_eqFilters(profile));
+
     // Final gain on the voice/audio track. Skipped at 100% so the default keeps
     // the original level (and the no-filter `anull` fast path) untouched.
     if (profile.voiceVolume != 100) {
       filters.add('volume=${(profile.voiceVolume / 100).toStringAsFixed(2)}');
     }
     return filters;
+  }
+
+  /// User tone EQ: three peaking bands (low/mid/high) applied to the voice
+  /// track. Centered at 100 Hz / 1 kHz / 8 kHz. Each band is skipped at 0 dB,
+  /// so an un-tweaked profile contributes no filter.
+  List<String> _eqFilters(BackgroundProfile profile) {
+    final bands = <String>[];
+    if (profile.eqBassDb != 0) {
+      bands.add('equalizer=f=100:t=q:w=1:g=${profile.eqBassDb.toStringAsFixed(1)}');
+    }
+    if (profile.eqMidDb != 0) {
+      bands.add('equalizer=f=1000:t=q:w=1:g=${profile.eqMidDb.toStringAsFixed(1)}');
+    }
+    if (profile.eqTrebleDb != 0) {
+      bands.add('equalizer=f=8000:t=q:w=1:g=${profile.eqTrebleDb.toStringAsFixed(1)}');
+    }
+    return bands;
   }
 
   /// Step 5: side-chain ducking parameters by strength.
@@ -189,15 +216,21 @@ class FilterGraphBuilder {
   /// Per the mirror-source decision (SRS §3.1), the output keeps the source
   /// container, so the codec must match that container rather than the
   /// profile's advisory export format.
-  List<String> _encoderArgsForExtension(String outputPath) {
+  List<String> _encoderArgsForExtension(String outputPath, BackgroundProfile profile) {
     final ext = p.extension(outputPath).replaceFirst('.', '').toLowerCase();
+    // Optional per-profile bitrate override for lossy containers. Null keeps the
+    // historical per-codec defaults, so an un-tweaked profile renders identically
+    // to before this control existed.
+    final bitrate = profile.audioBitrateKbps;
     return switch (ext) {
-      'mp3' => ['-c:a', 'libmp3lame', '-b:a', '320k'],
-      'm4a' || 'aac' => ['-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart'],
+      'mp3' => ['-c:a', 'libmp3lame', '-b:a', '${bitrate ?? 320}k'],
+      'm4a' || 'aac' => ['-c:a', 'aac', '-b:a', '${bitrate ?? 256}k', '-movflags', '+faststart'],
       'wav' => ['-c:a', 'pcm_s24le'],
       'flac' => ['-c:a', 'flac'],
-      'ogg' => ['-c:a', 'libvorbis', '-q:a', '6'],
-      _ => ['-c:a', 'libmp3lame', '-b:a', '320k'], // safe default
+      'ogg' => bitrate != null
+          ? ['-c:a', 'libvorbis', '-b:a', '${bitrate}k']
+          : ['-c:a', 'libvorbis', '-q:a', '6'],
+      _ => ['-c:a', 'libmp3lame', '-b:a', '${bitrate ?? 320}k'], // safe default
     };
   }
 

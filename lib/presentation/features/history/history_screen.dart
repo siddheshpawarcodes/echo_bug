@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
@@ -9,8 +10,10 @@ import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../domain/entities/history_entry.dart';
+import '../../router/app_router.dart';
 import '../../shared/equalizer_bars.dart';
 import '../../shared/theme_toggle_button.dart';
+import '../processing/processing_queue_controller.dart';
 
 /// Library — processing history as replayable exports, grouped by day, with
 /// success/failure status (SRS §11.5).
@@ -54,6 +57,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(historyProvider);
+    final queued = ref.watch(processingQueueProvider).isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: _selecting ? Text('${_selectedIds.length} selected') : const Text('Library'),
@@ -92,7 +96,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load history: $e')),
         data: (items) {
-          if (items.isEmpty) {
+          if (items.isEmpty && !queued) {
             return const Center(child: Text('No processing history yet.'));
           }
           final query = _query.trim().toLowerCase();
@@ -113,6 +117,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             // so the last card isn't covered by the shell's center RecordFab.
             padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 100),
             children: [
+              const _ProcessingSection(),
               _searchField(),
               const SizedBox(height: Spacing.sm),
               _statusChips(),
@@ -279,7 +284,9 @@ class _LibraryTile extends ConsumerWidget {
     final statusColor = success ? context.appColors.success : Theme.of(context).colorScheme.error;
     final displayName = entry.label ?? p.basename(entry.outputPath);
     return GestureDetector(
-      onTap: selecting ? onSelectToggle : null,
+      onTap: selecting
+          ? onSelectToggle
+          : (success ? () => context.push(Routes.player, extra: entry.id) : null),
       onLongPress: selecting ? null : onLongPress,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm + 4),
@@ -471,4 +478,69 @@ class _LibraryTile extends ConsumerWidget {
           ],
         ),
       );
+}
+
+/// Live "Processing" section pinned above the persisted history. Shows each
+/// in-progress / queued background edit with its stage, progress, and a cancel
+/// control. Collapses to nothing when the queue is empty; finished edits drop
+/// out and reappear below as ordinary history entries.
+class _ProcessingSection extends ConsumerWidget {
+  const _ProcessingSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final queue = ref.watch(processingQueueProvider);
+    if (queue.isEmpty) return const SizedBox.shrink();
+
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      color: scheme.surfaceContainerHigh,
+      padding: const EdgeInsets.only(top: Spacing.sm, bottom: Spacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.xs, Spacing.md, Spacing.xs),
+            child: Text(
+              'Processing (${queue.count})',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(color: scheme.primary),
+            ),
+          ),
+          for (final job in queue.jobs) _QueuedJobTile(job: job),
+        ],
+      ),
+    );
+  }
+}
+
+class _QueuedJobTile extends ConsumerWidget {
+  const _QueuedJobTile({required this.job});
+
+  final QueuedJob job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = job.isRunning;
+    final subtitle = running ? job.stage.label : 'Queued';
+    return ListTile(
+      dense: true,
+      leading: SizedBox(
+        height: 22,
+        width: 22,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value: running && job.progress > 0 ? job.progress : null,
+        ),
+      ),
+      title: Text(job.source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        running ? '$subtitle · ${(job.progress * 100).round()}%' : subtitle,
+      ),
+      trailing: IconButton(
+        icon: const Icon(Icons.close),
+        tooltip: 'Cancel',
+        onPressed: () => ref.read(processingQueueProvider.notifier).cancel(job.id),
+      ),
+    );
+  }
 }
