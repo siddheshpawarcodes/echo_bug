@@ -61,8 +61,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Record')),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, Spacing.xl),
+          padding: EdgeInsets.fromLTRB(
+              Spacing.md, Spacing.md, Spacing.md, Spacing.xl + MediaQuery.paddingOf(context).bottom),
           children: [
             profilesAsync.when(
               loading: () => const Padding(
@@ -96,9 +98,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   }
 
   Widget _backdropSelector(RecordState state, List<BackgroundProfile> profiles) {
-    final editable = state.phase == RecordPhase.idle || state.phase == RecordPhase.error;
+    final selected = _selectedProfile(state);
+    // A finished take can move to another backdrop if its own was deleted.
+    final editable = state.phase == RecordPhase.idle ||
+        state.phase == RecordPhase.error ||
+        (state.phase == RecordPhase.ready && selected == null);
     return DropdownButtonFormField<String>(
-      initialValue: state.profileId,
+      initialValue: selected?.id,
       decoration: const InputDecoration(labelText: 'Backdrop'),
       items: [for (final pr in profiles) DropdownMenuItem(value: pr.id, child: Text(pr.name))],
       onChanged: editable
@@ -110,18 +116,19 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   }
 
   Widget _idle(RecordState state) {
+    final hasBackdrop = _selectedProfile(state) != null;
     return Column(
       children: [
         const SizedBox(height: Spacing.xl),
         Text(
-          state.profileId == null ? 'Choose a Backdrop, then start recording' : 'Ready when you are',
+          hasBackdrop ? 'Ready when you are' : 'Choose a Backdrop, then start recording',
           style: TextStyle(color: context.appColors.textSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: Spacing.lg),
         _recordButton(
           icon: Icons.mic_rounded,
-          onPressed: state.canStart ? () => ref.read(recordControllerProvider.notifier).startRecording() : null,
+          onPressed: state.canStart && hasBackdrop ? () => ref.read(recordControllerProvider.notifier).startRecording() : null,
         ),
       ],
     );
@@ -174,6 +181,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   Widget _ready(RecordState state) {
     final path = state.previewPath;
+    final canUse = state.canUse && _selectedProfile(state) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -193,25 +201,21 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         Text('Preview with the selected Backdrop applied', textAlign: TextAlign.center),
         const SizedBox(height: Spacing.xl),
         FilledButton.icon(
-          onPressed: state.canUse ? () => _useRecording(state) : null,
+          onPressed: canUse ? () => _useRecording(state) : null,
           icon: const Icon(Icons.auto_fix_high_rounded),
           label: const Text('Use this'),
         ),
         const SizedBox(height: Spacing.sm),
-        FilledButton.tonalIcon(
-          onPressed: state.canUse ? () => _processInBackground(state) : null,
+        OutlinedButton.icon(
+          onPressed: canUse ? () => _processInBackground(state) : null,
           icon: const Icon(Icons.queue_rounded),
           label: const Text('Process in background'),
         ),
         const SizedBox(height: Spacing.sm),
         OutlinedButton.icon(
-          onPressed: () => ref.read(recordControllerProvider.notifier).reRecord(),
+          onPressed: _confirmDelete,
           icon: const Icon(Icons.mic_rounded),
           label: const Text('Re-record'),
-        ),
-        TextButton(
-          onPressed: () => ref.read(recordControllerProvider.notifier).discard(),
-          child: const Text('Discard'),
         ),
       ],
     );
@@ -234,10 +238,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             child: const Text('Open Settings'),
           )
         else
+          // With a take on hand, retrying must not delete it.
           FilledButton(
-            onPressed: () => ref.read(recordControllerProvider.notifier).reRecord(),
+            onPressed: () {
+              final controller = ref.read(recordControllerProvider.notifier);
+              state.recordedFile == null ? controller.reRecord() : controller.retryPreview();
+            },
             child: const Text('Try again'),
           ),
+        if (state.recordedFile != null)
+          TextButton(onPressed: _confirmDelete, child: const Text('Discard')),
       ],
     );
   }
@@ -287,6 +297,24 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Added "${profile.name}" edit to the background queue.')),
     );
+  }
+
+  Future<void> _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this recording?'),
+        content: const Text('It can\'t be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _player.stop();
+    setState(() => _playing = false);
+    ref.read(recordControllerProvider.notifier).reRecord();
   }
 
   void _release() {

@@ -128,7 +128,7 @@ class _ProfileWizardScreenState extends ConsumerState<ProfileWizardScreen> {
               emptySubtitle: 'Tap to choose a track',
               path: path,
               onPick: () async {
-                final picked = await ref.read(filePickServiceProvider).pickAudioPath();
+                final picked = await ref.read(filePickServiceProvider).pickAudioPath(keep: true);
                 if (picked != null) _ctrl.setMusic(picked);
               },
               onClear: () => _ctrl.setMusic(null),
@@ -159,7 +159,7 @@ class _ProfileWizardScreenState extends ConsumerState<ProfileWizardScreen> {
               emptySubtitle: 'Tap to choose a voice recording',
               path: path,
               onPick: () async {
-                final picked = await ref.read(filePickServiceProvider).pickAudioPath();
+                final picked = await ref.read(filePickServiceProvider).pickAudioPath(keep: true);
                 if (picked != null) _ctrl.setCalibrationSample(picked);
               },
               onClear: () => _ctrl.setCalibrationSample(null),

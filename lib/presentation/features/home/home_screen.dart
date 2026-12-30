@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/di/auth_providers.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/auth_user.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
@@ -20,6 +20,8 @@ import '../../shared/audio_seek_bar.dart';
 import '../../shared/cover_image_card.dart';
 import '../../shared/navigation/navigation_dialogs.dart';
 import '../../shared/navigation/processing_status.dart';
+import '../../shared/one_line_label.dart';
+import '../../shared/saved_file.dart';
 import '../../shared/equalizer_bars.dart';
 import '../../shared/theme_toggle_button.dart';
 import '../../shared/user_avatar.dart';
@@ -58,6 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       setState(() => _playingId = null);
       return;
     }
+    if (reportMissingFile(context, path)) return;
     await _player.setFilePath(path);
     // The player is shared, so the preview bar no longer refers to what's loaded.
     setState(() {
@@ -79,10 +82,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       body: SafeArea(
+        bottom: false, // the list scrolls under the glass nav bar
         child: ListView(
-          // Extra bottom clearance (matches Backdrops' own FAB clearance)
-          // so the last card isn't covered by the shell's center RecordFab.
-          padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.sm, Spacing.md, 100),
+          padding: EdgeInsets.fromLTRB(
+              Spacing.md, Spacing.sm, Spacing.md, Spacing.lg + MediaQuery.paddingOf(context).bottom),
           children: [
             _topRow(user),
             const SizedBox(height: Spacing.md),
@@ -151,11 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onTap: () => context.push(user == null ? Routes.login : Routes.editProfile),
           child: user != null
               ? UserAvatar(user: user, radius: 22)
-              : CircleAvatar(
-                  radius: 22,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: const Icon(Icons.person_outline),
-                ),
+              : const GradientTile(Icons.person_outline, size: 44),
         ),
       ],
     );
@@ -163,16 +162,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _heroCard(HomeState home, List<BackgroundProfile> profiles, AppColors colors) {
     final file = home.file;
-    return Container(
+    return GlassCard(
+      margin: EdgeInsets.zero,
+      rise: 12,
       padding: const EdgeInsets.all(Spacing.lg),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [colors.gradientStart, colors.gradientEnd],
-        ),
-      ),
       child: Stack(
         children: [
           Positioned(
@@ -180,7 +173,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             bottom: -6,
             child: Opacity(
               opacity: 0.35,
-              child: EqualizerBars(active: true, height: 78, color: Colors.white),
+              child: EqualizerBars(active: true, height: 78, color: colors.primary),
             ),
           ),
           Column(
@@ -194,19 +187,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   letterSpacing: .4,
-                  color: Colors.white.withValues(alpha: .75),
+                  color: colors.textSecondary,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 file == null ? 'Enhance a recording' : 'Ready to enhance',
-                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: Colors.white),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: Spacing.md),
               if (file == null)
                 FilledButton.icon(
                   onPressed: () => ref.read(homeControllerProvider.notifier).pickFile(),
-                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Start'),
                 )
@@ -220,16 +212,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _heroReadyControls(HomeState home, List<BackgroundProfile> profiles) {
+    // Null once the chosen backdrop is deleted; the dropdown asserts on a stale id.
+    final selected = _selected(home, profiles);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<String>(
-          initialValue: home.profileId,
-          decoration: const InputDecoration(
-            filled: true,
-            fillColor: Colors.white,
-            labelText: 'Backdrop',
-          ),
+          initialValue: selected?.id,
+          decoration: const InputDecoration(labelText: 'Backdrop'),
           items: [for (final pr in profiles) DropdownMenuItem(value: pr.id, child: Text(pr.name))],
           onChanged: (id) {
             if (id != null) ref.read(homeControllerProvider.notifier).selectProfile(id);
@@ -239,25 +229,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
-                ),
-                onPressed: home.canApply && !_previewBusy ? () => _preview(home, _selected(home, profiles)) : null,
-                icon: _previewBusy
-                    ? const SizedBox(
-                        height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.play_arrow_rounded),
-                label: const Text('Preview'),
+              // No icon and tight padding: at a third of the row the word needs the room.
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Spacing.sm)),
+                onPressed: home.canApply && selected != null && !_previewBusy ? () => _preview(home, selected) : null,
+                child: _previewBusy
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const OneLineLabel('Preview'),
               ),
             ),
             const SizedBox(width: Spacing.sm),
             Expanded(
               flex: 2,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: context.appColors.primary),
-                onPressed: home.canApply ? () => _apply(home, _selected(home, profiles)) : null,
+                onPressed: home.canApply && selected != null ? () => _apply(home, selected) : null,
                 icon: const Icon(Icons.auto_fix_high_rounded),
                 label: const Text('Apply & Export'),
               ),
@@ -265,7 +250,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Colors.white),
           onPressed: () => ref.read(homeControllerProvider.notifier).pickFile(),
           child: const Text('Change file'),
         ),
@@ -322,7 +306,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _previewPlayer() {
-    return Card(
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.sm),
         child: Row(
@@ -441,13 +425,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionLabel('Active backdrop'),
-        Container(
+        GlassCard(
+          margin: EdgeInsets.zero,
           padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Theme.of(context).cardTheme.color,
-            border: Border.all(color: context.appColors.border),
-          ),
           child: Row(
             children: [
               Container(
@@ -494,7 +474,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [
         _sectionLabel('Recent exports'),
         SizedBox(
-          height: 168,
+          height: 150 + MediaQuery.textScalerOf(context).scale(40),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: recents.length,
@@ -518,7 +498,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: .6,
-            color: context.appColors.textSecondary,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       );
@@ -539,30 +519,22 @@ class _QuickActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Theme.of(context).cardTheme.color,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(Spacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: context.appColors.border),
-          ),
-          child: Column(
+    return GlassCard(
+      margin: EdgeInsets.zero,
+      rise: 12,
+      padding: const EdgeInsets.all(Spacing.md),
+      onTap: onTap,
+      child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: context.appColors.gradient,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: scheme.primary),
+                child: Icon(icon, color: AppColors.ink),
               ),
               const SizedBox(height: Spacing.sm),
               Row(
@@ -574,8 +546,6 @@ class _QuickActionCard extends StatelessWidget {
               Text(subtitle, style: TextStyle(fontSize: 12.5, color: context.appColors.textSecondary)),
             ],
           ),
-        ),
-      ),
     );
   }
 }
@@ -589,15 +559,12 @@ class _ExportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: 216,
-      padding: const EdgeInsets.all(Spacing.sm + 7),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: Theme.of(context).cardTheme.color,
-        border: Border.all(color: context.appColors.border),
-      ),
-      child: Column(
+      child: GlassCard(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.all(Spacing.sm + 7),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           EqualizerBars(active: playing, height: 38, barWidth: 3, color: context.appColors.success),
@@ -612,7 +579,7 @@ class _ExportCard extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 20),
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
@@ -627,11 +594,12 @@ class _ExportCard extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest, shape: const CircleBorder()),
-                onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(entry.outputPath)])),
+                onPressed: () => shareSavedFile(context, entry.outputPath),
               ),
             ],
           ),
         ],
+      ),
       ),
     );
   }

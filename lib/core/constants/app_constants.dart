@@ -12,6 +12,9 @@ class AppConstants {
   /// inside it so all files still land in one "Srotas Audio" folder.
   static const String outputFolderName = 'Srotas Audio';
 
+  /// iOS only: dataset output folder inside the app's Files-visible Documents.
+  static const String iosDatasetFolder = 'Dataset';
+
   /// Suffix appended to every processed output file (before the extension).
   /// e.g. `meeting.mp3` -> `meeting_echobug.mp3`.
   static const String outputSuffix = '_echobug';
@@ -78,4 +81,5 @@ class AppConstants {
 
   /// Singleton key for the signed-in account in the user box.
   static const String userKey = 'current';
+  static const String signedOutUserKey = 'signed_out';
 }

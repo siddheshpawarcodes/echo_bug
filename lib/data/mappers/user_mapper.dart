@@ -1,3 +1,4 @@
+import '../../core/app_paths.dart';
 import '../../domain/entities/auth_user.dart';
 import '../models/user_model.dart';
 
@@ -9,7 +10,7 @@ extension UserModelMapper on UserModel {
         googleDisplayName: googleDisplayName,
         googlePhotoUrl: googlePhotoUrl,
         displayNameOverride: displayNameOverride,
-        photoPath: photoPath,
+        photoPath: rebasePath(photoPath),
         phone: phone,
         company: company,
         role: role,

@@ -10,9 +10,11 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
 import '../../shared/cover_image_card.dart';
+import '../../shared/one_line_label.dart';
 
 /// Profile editor — all profile fields (SRS §11.4).
 ///
@@ -62,12 +64,12 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
   }
 
   Future<void> _pickMusic() async {
-    final path = await ref.read(filePickServiceProvider).pickAudioPath();
+    final path = await ref.read(filePickServiceProvider).pickAudioPath(keep: true);
     if (path != null) setState(() => _draft = _draft.copyWith(musicFilePath: path));
   }
 
   Future<void> _pickCover() async {
-    final path = await ref.read(filePickServiceProvider).pickImagePath();
+    final path = await ref.read(filePickServiceProvider).pickImagePath(keep: true);
     if (path != null) setState(() => _draft = _draft.copyWith(coverImagePath: path));
   }
 
@@ -141,9 +143,10 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
           Spacing.md.verticalSpace,
           _label('Noise reduction'),
           SegmentedButton<NoiseLevel>(
+            showSelectedIcon: false,
             segments: [
               for (final n in NoiseLevel.values)
-                ButtonSegment(value: n, label: Text(n.label)),
+                ButtonSegment(value: n, label: OneLineLabel(n.label)),
             ],
             selected: {_draft.noiseReduction},
             onSelectionChanged: (s) =>
@@ -190,9 +193,10 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
           Spacing.md.verticalSpace,
           _label('Ducking'),
           SegmentedButton<DuckingStrength>(
+            showSelectedIcon: false,
             segments: [
               for (final d in DuckingStrength.values)
-                ButtonSegment(value: d, label: Text(d.label)),
+                ButtonSegment(value: d, label: OneLineLabel(d.label)),
             ],
             selected: {_draft.ducking},
             onSelectionChanged: (s) =>
@@ -227,31 +231,22 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
                 setState(() => _draft = _draft.copyWith(normalizationEnabled: v)),
           ),
           Spacing.sm.verticalSpace,
-          _label('Output format'),
-          SegmentedButton<ExportFormat>(
-            segments: [
-              for (final f in ExportFormat.values)
-                ButtonSegment(value: f, label: Text(f.label)),
+          _label('Bitrate'),
+          const Text('Exports keep your file\'s type. Auto picks the best bitrate for it; WAV and FLAC are lossless.'),
+          Spacing.sm.verticalSpace,
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Auto')),
+              ButtonSegment(value: 128, label: Text('128k')),
+              ButtonSegment(value: 192, label: Text('192k')),
+              ButtonSegment(value: 256, label: Text('256k')),
+              ButtonSegment(value: 320, label: Text('320k')),
             ],
-            selected: {_draft.exportFormat},
-            onSelectionChanged: (s) =>
-                setState(() => _draft = _draft.copyWith(exportFormat: s.first)),
+            selected: {_draft.audioBitrateKbps ?? 0},
+            onSelectionChanged: (s) => setState(() =>
+                _draft = _draft.copyWith(audioBitrateKbps: s.first == 0 ? null : s.first)),
           ),
-          if (_draft.exportFormat != ExportFormat.wav) ...[
-            Spacing.md.verticalSpace,
-            _label('Bitrate'),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 128, label: Text('128k')),
-                ButtonSegment(value: 192, label: Text('192k')),
-                ButtonSegment(value: 256, label: Text('256k')),
-                ButtonSegment(value: 320, label: Text('320k')),
-              ],
-              selected: {_effectiveBitrate(_draft)},
-              onSelectionChanged: (s) =>
-                  setState(() => _draft = _draft.copyWith(audioBitrateKbps: s.first)),
-            ),
-          ],
           Spacing.xl.verticalSpace,
           FilledButton(
             onPressed: _saving ? null : _save,
@@ -267,7 +262,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
 
   Widget _musicPicker() {
     final path = _draft.musicFilePath;
-    return Card(
+    return GlassCard(
       child: ListTile(
         leading: const Icon(Icons.music_note),
         title: Text(path == null ? 'No background music' : p.basename(path)),
@@ -290,7 +285,7 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Card(
+        GlassCard(
           child: ListTile(
             leading: exists
                 ? ClipRRect(
@@ -348,11 +343,6 @@ class _ProfileEditorScreenState extends ConsumerState<ProfileEditorScreen> {
   /// Signed dB display for an EQ band ("+3 dB", "0 dB", "-2 dB").
   String _db(double v) =>
       v == 0 ? '0 dB' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} dB';
-
-  /// Bitrate currently in effect for the lossy-format selector: the explicit
-  /// override if set, else the per-codec default the engine would use.
-  int _effectiveBitrate(BackgroundProfile draft) =>
-      draft.audioBitrateKbps ?? (draft.exportFormat == ExportFormat.aac ? 256 : 320);
 
   Widget _slider({
     required String label,

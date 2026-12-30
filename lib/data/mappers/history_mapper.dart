@@ -1,3 +1,4 @@
+import '../../core/app_paths.dart';
 import '../../domain/entities/enums.dart';
 import '../../domain/entities/history_entry.dart';
 import '../models/history_model.dart';
@@ -7,8 +8,8 @@ import 'enum_mapper.dart';
 extension HistoryModelMapper on HistoryModel {
   HistoryEntry toEntity() => HistoryEntry(
         id: id,
-        sourcePath: sourcePath,
-        outputPath: outputPath,
+        sourcePath: rebasePath(sourcePath)!,
+        outputPath: rebasePath(outputPath)!,
         date: date,
         profileName: profileName,
         processingTime: Duration(milliseconds: processingMillis),

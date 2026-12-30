@@ -108,7 +108,9 @@ class SingleApplyController extends Notifier<SingleApplyState> {
   /// foreground service.
   Future<void> cancel() async {
     final id = state.job?.id;
-    await _sub?.cancel();
+    // Not awaited: an async* subscription only finishes cancelling once the
+    // engine emits again, so a stuck render would trap the user on the screen.
+    unawaited(_sub?.cancel());
     _sub = null;
     if (id != null) await ref.read(audioProcessorProvider).cancel(id);
     await ref.read(foregroundTaskServiceProvider).stop();

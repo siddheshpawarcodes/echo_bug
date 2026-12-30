@@ -1,7 +1,9 @@
 // P0/P2 smoke test: the app boots to Home and the seeded profiles load.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:echobug/core/di/repository_providers.dart';
+import 'package:echobug/core/theme/brand_widgets.dart';
 import 'package:echobug/data/datasources/app_boxes.dart';
 import 'package:echobug/data/models/history_model.dart';
 import 'package:echobug/data/models/profile_model.dart';
@@ -25,7 +27,8 @@ void main() {
     if (!Hive.isAdapterRegistered(0)) Hive.registerAdapters();
     boxes = AppBoxes(
       profiles: await Hive.openBox<ProfileModel>('w_profiles'),
-      settings: await Hive.openBox<SettingsModel>('w_settings'),
+      // In memory: a disk write started by a tap never finishes under the test clock.
+      settings: await Hive.openBox<SettingsModel>('w_settings', bytes: Uint8List(0)),
       history: await Hive.openBox<HistoryModel>('w_history'),
       recentFiles: await Hive.openBox<RecentFileModel>('w_recent'),
       profileDraft: await Hive.openBox<ProfileModel>('w_draft'),
@@ -66,7 +69,26 @@ void main() {
     // Home with no file picked yet: the single-file card with its Start button.
     expect(find.text('SINGLE FILE'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(GlassNavBar), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+
+    // Another tab opens, and its floating button sits above the glass bar.
+    await tester.tap(find.text('Backdrops'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final button = tester.getRect(find.byType(FloatingActionButton));
+    expect(button.bottom, lessThanOrEqualTo(tester.getRect(find.byType(GlassNavBar)).top));
+
+    // The settings switch saves what it shows.
+    await tester.tap(find.text('Settings'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.ensureVisible(find.text('Open file after export'));
+    await tester.pump();
+    await tester.tap(find.text('Open file after export'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(boxes.settings.get('app')!.autoOpenOutputFolder, isTrue);
   });
 }

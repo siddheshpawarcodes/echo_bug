@@ -11,7 +11,7 @@ abstract class AppSettings with _$AppSettings {
   const factory AppSettings({
     String? defaultExportFolder,
     @Default(ExportFormat.mp3) ExportFormat defaultExportFormat,
-    @Default(ThemeMode.system) ThemeMode themeMode,
+    @Default(ThemeMode.dark) ThemeMode themeMode,
     @Default(false) bool autoOpenOutputFolder,
     @Default(false) bool loggingEnabled,
     @Default(false) bool hasSeenOnboarding,

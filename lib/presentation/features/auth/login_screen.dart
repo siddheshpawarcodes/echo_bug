@@ -52,7 +52,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
-        child: Padding(
+        child: CustomScrollView(
+          slivers: [
+           SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,6 +93,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Spacing.lg.verticalSpace,
             ],
           ),
+            ),
+           ),
+          ],
         ),
       ),
     );

@@ -6,24 +6,11 @@ import 'package:just_audio/just_audio.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/background_profile.dart';
-import '../../../domain/entities/enums.dart';
 import '../../router/app_router.dart';
 import '../../shared/equalizer_bars.dart';
 import '../../shared/theme_toggle_button.dart';
-
-/// Lifts this screen's FAB clear of the shell's center-docked RecordFab,
-/// which pokes up above the bottom nav bar and would otherwise overlap the
-/// default bottom-right dock.
-class _AboveRecordFabLocation extends FloatingActionButtonLocation {
-  const _AboveRecordFabLocation();
-
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
-    final base = FloatingActionButtonLocation.endFloat.getOffset(scaffoldGeometry);
-    return Offset(base.dx, base.dy - 40);
-  }
-}
 
 /// Backdrops — the saved background-music profiles (SRS §11.3). Domain/code
 /// name stays `BackgroundProfile`; the UI calls these "Backdrops".
@@ -38,7 +25,6 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
   final _player = AudioPlayer();
   final _searchController = TextEditingController();
   String? _playingId;
-  ExportFormat? _formatFilter;
   String _query = '';
 
   @override
@@ -89,7 +75,6 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
           }
           final query = _query.trim().toLowerCase();
           final filtered = profiles
-              .where((p) => _formatFilter == null || p.exportFormat == _formatFilter)
               .where((p) => query.isEmpty || p.name.toLowerCase().contains(query))
               .toList();
           return CustomScrollView(
@@ -99,11 +84,8 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                 sliver: SliverToBoxAdapter(child: _searchField()),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.sm, Spacing.md, 0),
-                sliver: SliverToBoxAdapter(child: _formatChips()),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 100),
+                padding: EdgeInsets.fromLTRB(
+                    Spacing.md, Spacing.md, Spacing.md, 80 + MediaQuery.paddingOf(context).bottom),
                 sliver: filtered.isEmpty
                     ? const SliverToBoxAdapter(
                         child: Padding(
@@ -112,11 +94,12 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                         ),
                       )
                     : SliverGrid(
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           mainAxisSpacing: Spacing.md,
                           crossAxisSpacing: Spacing.md,
-                          childAspectRatio: 0.82,
+                          // Fixed art and padding, plus room that grows with the text.
+                          mainAxisExtent: 164 + MediaQuery.textScalerOf(context).scale(52),
                         ),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _BackdropCard(
@@ -132,12 +115,16 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(Routes.profileEdit),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New backdrop'),
+      // Lifts the button above the floating nav bar.
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom),
+        child: FloatingActionButton.extended(
+          onPressed: () => context.push(Routes.profileEdit),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('New backdrop'),
+        ),
       ),
-      floatingActionButtonLocation: const _AboveRecordFabLocation(),
     );
   }
 
@@ -160,27 +147,6 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
               ),
       ),
       onChanged: (value) => setState(() => _query = value),
-    );
-  }
-
-  Widget _formatChips() {
-    final options = <ExportFormat?>[null, ...ExportFormat.values];
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: options.length,
-        separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
-        itemBuilder: (context, i) {
-          final fmt = options[i];
-          final label = fmt == null ? 'All' : fmt.name.toUpperCase();
-          return ChoiceChip(
-            label: Text(label),
-            selected: _formatFilter == fmt,
-            onSelected: (_) => setState(() => _formatFilter = fmt),
-          );
-        },
-      ),
     );
   }
 
@@ -207,7 +173,7 @@ class _BackdropCard extends ConsumerWidget {
 
   // Stable hue per backdrop, derived from its id so cards keep a consistent
   // color band across rebuilds without needing a domain-level color field.
-  int get _hue => (profile.id.hashCode.abs() % 360);
+  int get _hue => 185 + profile.id.hashCode.abs() % 75;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -216,13 +182,10 @@ class _BackdropCard extends ConsumerWidget {
     final hue2 = HSLColor.fromAHSL(1, (_hue + 22) % 360, 0.5, dark ? 0.15 : 0.80).toColor();
     final dot = HSLColor.fromAHSL(1, _hue.toDouble(), 0.65, dark ? 0.62 : 0.42).toColor();
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: context.appColors.border),
-        color: Theme.of(context).cardTheme.color,
-      ),
+    return GlassCard(
+      margin: EdgeInsets.zero,
+      rise: 10,
+      bleed: true, // the artwork is cut by the tilted top edge
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -238,14 +201,15 @@ class _BackdropCard extends ConsumerWidget {
                     left: 12,
                     right: 12,
                     bottom: 10,
-                    child: Align(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       alignment: Alignment.bottomLeft,
                       child: EqualizerBars(active: playing, barCount: 20, height: 34, barWidth: 3, color: dot),
                     ),
                   ),
                   Positioned(
-                    top: 4,
-                    right: 4,
+                    top: 10,
+                    right: 8,
                     child: IconButton(
                       tooltip: 'More',
                       constraints: const BoxConstraints.tightFor(width: 30, height: 30),
@@ -271,18 +235,25 @@ class _BackdropCard extends ConsumerWidget {
                 const SizedBox(height: Spacing.sm),
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${profile.exportFormat.name.toUpperCase()} · ${profile.musicVolume}%',
-                        style: appMono(context, fontSize: 11, color: context.appColors.textSecondary),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              profile.musicFilePath == null ? 'No music' : 'Music ${profile.musicVolume}%',
+                              style: appMono(context, fontSize: 11, color: context.appColors.textSecondary),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     IconButton(
                       tooltip: 'Preview',
                       constraints: const BoxConstraints.tightFor(width: 34, height: 34),

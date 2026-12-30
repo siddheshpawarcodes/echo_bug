@@ -63,8 +63,9 @@ void main() {
       profile: profile(volume: 20, ducking: DuckingStrength.off),
       totalDuration: const Duration(seconds: 60),
     );
-    expect(cmd.arguments, containsAllInOrder(['-stream_loop', '-1', '-i', 'music.mp3']));
-    expect(cmd.filterComplex, contains('volume=0.20'));
+    // `-stream_loop` deadlocks FFmpegKit, so the filter does the looping.
+    expect(cmd.arguments, isNot(contains('-stream_loop')));
+    expect(cmd.filterComplex, contains('[1:a]aloop=loop=-1:size=2e9,volume=0.20[mus]'));
     // Must mix for the VOICE length, not the infinitely-looped music, or a
     // full (un-trimmed) render never finishes — see FilterGraphBuilder.build.
     expect(cmd.filterComplex, contains('amix=inputs=2:duration=shortest'));

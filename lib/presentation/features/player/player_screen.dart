@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../shared/audio_seek_bar.dart';
 import 'player_controller.dart';
 import 'player_track.dart';
@@ -45,27 +47,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppTheme.brandSeed,
-      brightness: Brightness.dark,
-    );
     final state = ref.watch(playerControllerProvider);
     final tracks = ref.watch(playableTracksProvider);
 
     return Theme(
-      data: ThemeData(useMaterial3: true, colorScheme: scheme),
-      child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [scheme.primaryContainer, scheme.surface, Colors.black],
-              stops: const [0, 0.55, 1],
+      data: AppTheme.dark,
+      // No app bar here to set the status icons.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.dark.appBarTheme.systemOverlayStyle!,
+        child: Scaffold(
+          // The player stays dark even when the app is in light mode.
+          body: ColoredBox(
+            color: AppTheme.dark.canvasColor,
+            child: SlashBackground(
+              points: SlashBackground.player,
+              child: SafeArea(
+                // The context below the Theme, so children see the dark colors.
+                child: Builder(builder: (context) => _body(context, state, tracks)),
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: _body(context, state, tracks),
           ),
         ),
       ),
@@ -80,7 +80,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       children: [
         _topBar(context),
         Expanded(flex: 5, child: _nowPlaying(context, state)),
-        Expanded(flex: 4, child: _tabs(context, state, tracks)),
+        Expanded(
+          flex: 4,
+          child: GlassCard(
+            margin: EdgeInsets.zero,
+            rise: 14,
+            child: _tabs(context, state, tracks),
+          ),
+        ),
       ],
     );
   }
@@ -177,14 +184,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF3A4A6B), Color(0xFF1B2233)],
+            colors: [Color(0xFF3A3E70), Color(0xFF29285A)],
           ),
           boxShadow: const [
             BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, 12)),
           ],
         ),
         child: const Center(
-          child: Icon(Icons.music_note, size: 96, color: Colors.white24),
+          child: Icon(Icons.music_note, size: 96, color: Color(0xFFE4D3AA)),
         ),
       ),
     );
@@ -260,15 +267,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       onTap: onPressed,
       child: Container(
         width: 72,
-        height: 72,
+        height: 64,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: onPressed == null ? Colors.white24 : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          color: onPressed == null ? Colors.white24 : null,
+          gradient: onPressed == null ? null : AppColors.dark.gradient,
         ),
         child: Icon(
           playing ? Icons.pause : Icons.play_arrow,
           size: 40,
-          color: Colors.black87,
+          color: AppColors.ink,
         ),
       ),
     );

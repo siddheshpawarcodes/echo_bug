@@ -7,8 +7,7 @@ import '../../domain/ports/auth_service.dart';
 ///
 /// It simulates a successful Google sign-in by returning a fixed demo account
 /// after a short delay (mimicking the picker round-trip). The id is stable, so
-/// re-authenticating (without signing out) restores the same account and keeps
-/// any profile edits. Signing out clears the stored account.
+/// signing in again restores the same account and keeps any profile edits.
 ///
 /// To use real Google sign-in instead, implement [AuthService] with the
 /// `google_sign_in` package and register it in `auth_providers.dart`. The rest

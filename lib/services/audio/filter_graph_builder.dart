@@ -49,18 +49,21 @@ class FilterGraphBuilder {
 
     if (hasMusic) {
       final volume = (profile.musicVolume / 100).toStringAsFixed(2);
-      // The music is opened with `-stream_loop -1`, so it is an INFINITE input.
-      // amix must therefore end with the VOICE, not the music: `duration=first`
-      // (the first amix input is the looped music) never ends, so a full render
-      // — which, unlike a preview, has no `-t` cap — would mux forever and the
-      // export would hang. `duration=shortest` ends at the finite voice track.
+      // The music is looped by the `aloop` filter, NOT by `-stream_loop -1`:
+      // FFmpegKit's demuxer thread deadlocks on a looped input when the voice
+      // ends near the music's loop point, and the render never returns.
+      // The loop is infinite, so amix must end with the VOICE
+      // (`duration=shortest`).
+      // shortcut: aloop holds the decoded track in memory; bound it if very
+      // long music tracks cause memory kills.
+      const loop = 'aloop=loop=-1:size=2e9';
       if (profile.ducking == DuckingStrength.off) {
         parts.add('[0:a]$voiceChain[v]');
-        parts.add('[1:a]volume=$volume[mus]');
+        parts.add('[1:a]$loop,volume=$volume[mus]');
         parts.add('[mus][v]amix=inputs=2:duration=shortest:dropout_transition=0[mixed]');
       } else {
         parts.add('[0:a]$voiceChain,asplit=2[v_mix][v_sc]');
-        parts.add('[1:a]volume=$volume[mus]');
+        parts.add('[1:a]$loop,volume=$volume[mus]');
         parts.add('[mus][v_sc]${_duckingFilter(profile.ducking)}[ducked]');
         parts.add('[ducked][v_mix]amix=inputs=2:duration=shortest:dropout_transition=0[mixed]');
       }
@@ -88,7 +91,7 @@ class FilterGraphBuilder {
     final args = <String>[
       '-y',
       '-i', voicePath,
-      if (hasMusic) ...['-stream_loop', '-1', '-i', musicPath],
+      if (hasMusic) ...['-i', musicPath],
       if (hasCover) ...['-i', coverImagePath],
       '-filter_complex', filterComplex,
       '-map', mapLabel,

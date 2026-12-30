@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_paths.dart';
 import '../../core/logging/app_logger.dart';
 import '../../data/datasources/app_boxes.dart';
 import '../../data/mappers/profile_mapper.dart';
@@ -34,11 +35,16 @@ class MaintenanceService {
   Future<void> resetApp() async {
     await Future.wait([
       _boxes.profiles.clear(),
+      _boxes.profileDraft.clear(),
       _boxes.settings.clear(),
       _boxes.history.clear(),
       _boxes.recentFiles.clear(),
       _boxes.user.clear(),
     ]);
+    final kept = keptFilesDir;
+    if (kept != null && await Directory(kept).exists()) {
+      await Directory(kept).delete(recursive: true);
+    }
     final now = DateTime.now();
     for (final profile in defaultProfiles(now)) {
       await _boxes.profiles.put(profile.id, profile.toModel());

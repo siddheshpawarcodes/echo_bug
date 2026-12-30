@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/brand_widgets.dart';
 import '../../../../domain/entities/background_profile.dart';
 import '../../../../domain/entities/enums.dart';
 import '../../../shared/audio_seek_bar.dart';
+import '../../../shared/one_line_label.dart';
 import '../calibration_preview_controller.dart';
 import '../profile_wizard_controller.dart';
 
@@ -61,9 +63,10 @@ class CalibrateStep extends ConsumerWidget {
         Spacing.md.verticalSpace,
         _label(context, 'Noise reduction'),
         SegmentedButton<NoiseLevel>(
+          showSelectedIcon: false,
           segments: [
             for (final n in NoiseLevel.values)
-              ButtonSegment(value: n, label: Text(n.label)),
+              ButtonSegment(value: n, label: OneLineLabel(n.label)),
           ],
           selected: {draft.noiseReduction},
           onSelectionChanged: (s) => ctrl.setNoise(s.first),
@@ -111,9 +114,10 @@ class CalibrateStep extends ConsumerWidget {
         Spacing.md.verticalSpace,
         _label(context, 'Ducking'),
         SegmentedButton<DuckingStrength>(
+          showSelectedIcon: false,
           segments: [
             for (final d in DuckingStrength.values)
-              ButtonSegment(value: d, label: Text(d.label)),
+              ButtonSegment(value: d, label: OneLineLabel(d.label)),
           ],
           selected: {draft.ducking},
           onSelectionChanged: (s) => ctrl.setDucking(s.first),
@@ -146,29 +150,21 @@ class CalibrateStep extends ConsumerWidget {
           value: draft.normalizationEnabled,
           onChanged: ctrl.setNormalization,
         ),
-        _label(context, 'Output format'),
-        SegmentedButton<ExportFormat>(
-          segments: [
-            for (final f in ExportFormat.values)
-              ButtonSegment(value: f, label: Text(f.label)),
+        _label(context, 'Bitrate'),
+        const Text('Exports keep your file\'s type. Auto picks the best bitrate for it; WAV and FLAC are lossless.'),
+        Spacing.sm.verticalSpace,
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: 0, label: Text('Auto')),
+            ButtonSegment(value: 128, label: Text('128k')),
+            ButtonSegment(value: 192, label: Text('192k')),
+            ButtonSegment(value: 256, label: Text('256k')),
+            ButtonSegment(value: 320, label: Text('320k')),
           ],
-          selected: {draft.exportFormat},
-          onSelectionChanged: (s) => ctrl.setFormat(s.first),
+          selected: {draft.audioBitrateKbps ?? 0},
+          onSelectionChanged: (s) => ctrl.setBitrate(s.first == 0 ? null : s.first),
         ),
-        if (draft.exportFormat != ExportFormat.wav) ...[
-          Spacing.md.verticalSpace,
-          _label(context, 'Bitrate'),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 128, label: Text('128k')),
-              ButtonSegment(value: 192, label: Text('192k')),
-              ButtonSegment(value: 256, label: Text('256k')),
-              ButtonSegment(value: 320, label: Text('320k')),
-            ],
-            selected: {_effectiveBitrate(draft)},
-            onSelectionChanged: (s) => ctrl.setBitrate(s.first),
-          ),
-        ],
         Spacing.md.verticalSpace,
         _estimatedOutput(context, draft),
       ],
@@ -275,8 +271,8 @@ class CalibrateStep extends ConsumerWidget {
         );
     }
 
-    return Card(
-      color: scheme.primaryContainer,
+    return GlassCard(
+      tint: scheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(Spacing.md),
         child: Column(
@@ -348,10 +344,9 @@ class CalibrateStep extends ConsumerWidget {
       'Normalize: ${draft.normalizationEnabled ? 'on' : 'off'}',
       if (draft.eqBassDb != 0 || draft.eqMidDb != 0 || draft.eqTrebleDb != 0)
         'EQ: ${_db(draft.eqBassDb)} / ${_db(draft.eqMidDb)} / ${_db(draft.eqTrebleDb)}',
-      'Format: ${draft.exportFormat.label}',
-      if (draft.exportFormat != ExportFormat.wav) 'Bitrate: ${_effectiveBitrate(draft)}k',
+      'Bitrate: ${draft.audioBitrateKbps == null ? 'auto' : '${draft.audioBitrateKbps}k'}',
     ];
-    return Card(
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.md),
         child: Column(
@@ -376,11 +371,6 @@ class CalibrateStep extends ConsumerWidget {
   /// Signed dB display for an EQ band ("+3 dB", "0 dB", "-2 dB").
   String _db(double v) =>
       v == 0 ? '0 dB' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} dB';
-
-  /// Bitrate currently in effect for the lossy-format selector: the explicit
-  /// override if set, else the per-codec default the engine would use.
-  int _effectiveBitrate(BackgroundProfile draft) =>
-      draft.audioBitrateKbps ?? (draft.exportFormat == ExportFormat.aac ? 256 : 320);
 
   Widget _sliderRow(
     BuildContext context, {

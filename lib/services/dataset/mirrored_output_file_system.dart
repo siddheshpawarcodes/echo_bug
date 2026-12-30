@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../domain/entities/audio_file_ref.dart';
 import '../../domain/ports/file_system_port.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/result/result.dart';
 
 /// [FileSystemPort] decorator that writes each processed file into a *mirror of
@@ -87,8 +88,13 @@ class MirroredOutputFileSystem implements FileSystemPort {
 
   /// Resolves the app-private base directory FFmpeg stages dataset output into
   /// before it is published to the public Music folder. App-private storage is
-  /// always writable and needs no permission.
+  /// always writable and needs no permission. iOS has no publish step, so its
+  /// output goes straight to where the Files app can see it.
   static Future<String> resolveStagingRoot() async {
+    if (Platform.isIOS) {
+      final docs = await getApplicationDocumentsDirectory();
+      return p.join(docs.path, AppConstants.iosDatasetFolder);
+    }
     final support = await getApplicationSupportDirectory();
     return p.join(support.path, 'dataset_staging');
   }

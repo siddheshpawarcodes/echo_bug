@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../core/theme/brand_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -68,7 +69,7 @@ class _AudioFileCardState extends ConsumerState<AudioFileCard> {
   Widget build(BuildContext context) {
     final path = widget.path;
     final exists = path != null && File(path).existsSync();
-    return Card(
+    return GlassCard(
       child: ListTile(
         leading: Icon(widget.icon),
         title: Text(path == null ? widget.emptyTitle : p.basename(path),

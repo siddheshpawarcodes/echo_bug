@@ -1,7 +1,7 @@
 // Data-layer test for the account feature. Runs on the real event loop (plain
 // `test`, not `testWidgets`), so awaited Hive writes complete normally —
 // exercising AuthRepositoryImpl + StubAuthService end to end: sign in, edit
-// profile, re-sign-in (edits preserved), and sign out.
+// profile, sign out, and sign in again (edits preserved).
 import 'dart:io';
 
 import 'package:echobug/core/constants/app_constants.dart';
@@ -87,17 +87,16 @@ void main() {
     expect(repo.current?.phone, '+1 555 0100');
   });
 
-  test('signOut clears edited fields for the next sign-in', () async {
+  test('edited fields come back after signing out and in again', () async {
     await repo.signInWithGoogle();
     await repo.updateProfile(repo.current!.copyWith(displayNameOverride: 'Jimmy Patel'));
 
     await repo.signOut();
     expect(repo.current, isNull);
 
-    // Fresh sign-in after sign-out starts from the Google identity only.
     await repo.signInWithGoogle();
-    expect(repo.current?.displayNameOverride, isNull);
-    expect(repo.current?.googleDisplayName, 'Demo User');
+    expect(repo.current?.displayNameOverride, 'Jimmy Patel');
+    expect(box.length, 1);
   });
 
   test('signOut clears the stored account and emits null', () async {

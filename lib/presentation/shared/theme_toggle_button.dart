@@ -18,7 +18,7 @@ class ThemeToggleButton extends ConsumerWidget {
       icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
       style: IconButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onPressed: settings == null
           ? null

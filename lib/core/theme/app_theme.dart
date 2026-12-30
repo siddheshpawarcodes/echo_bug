@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// "EchoBug Signature" design tokens — a professional audio-tool identity
-/// (coral primary, waveform/level-meter motifs, monospace numerals) layered
-/// on Material 3. See docs/ui-modernization-plan.md and the EchoBug.dc.html
-/// design (Claude Design project "EchoBug Launchpad Redesign").
+import 'brand_widgets.dart';
+
+/// Colors sampled from the app icon (night indigo, teal, firefly gold, softened to sand), laid
+/// out like the reference design: slate cards, gradient tiles, slanted shapes.
 ///
 /// Exposed as a [ThemeExtension] because Material's [ColorScheme] has no slot
 /// for a "secondary text" tone or a semantic "success" color, and this design
@@ -33,33 +34,44 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color success;
   final Color navBackground;
 
-  static const _primary = Color(0xFFF2714E);
-  static const _onPrimary = Colors.white;
-  static const _gradientStart = Color(0xFFFF8A64);
-  static const _gradientEnd = Color(0xFFE9502F);
+  /// Text and icons on top of the gold gradient, in both themes.
+  static const ink = Color(0xFF24204A);
+
+  /// Record and alert highlights (the firefly's cheeks).
+  static const blush = Color(0xFFF1A77F);
+
+  static const _gradientStart = Color(0xFFE4D3AA);
+  static const _gradientEnd = Color(0xFFC4AB82);
+
+  LinearGradient get gradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [gradientStart, gradientEnd],
+      );
 
   static const light = AppColors(
-    primary: _primary,
-    onPrimary: _onPrimary,
+    // Gold is unreadable as text on white, so light mode uses indigo.
+    primary: Color(0xFF2F315E),
+    onPrimary: Colors.white,
     gradientStart: _gradientStart,
     gradientEnd: _gradientEnd,
-    surface2: Color(0xFFF6ECE5),
-    border: Color(0x145A321E),
-    textSecondary: Color(0xFF6E625A),
-    success: Color(0xFF0FA579),
+    surface2: Color(0xFFF3EFE6),
+    border: Color(0x1F2F315E),
+    textSecondary: Color(0xFF5D5A7A),
+    success: Color(0xFF0B7A56),
     navBackground: Colors.white,
   );
 
   static const dark = AppColors(
-    primary: _primary,
-    onPrimary: _onPrimary,
+    primary: Color(0xFFD8C498),
+    onPrimary: ink,
     gradientStart: _gradientStart,
     gradientEnd: _gradientEnd,
-    surface2: Color(0xFF202329),
-    border: Color(0x12FFFFFF),
-    textSecondary: Color(0xFFABA097),
+    surface2: Color(0xFF3A3E70),
+    border: Color(0x29E4D3AA),
+    textSecondary: Color(0xFFBDBAD6),
     success: Color(0xFF35E0A6),
-    navBackground: Color(0xFF181310),
+    navBackground: Color(0xFF373B6B),
   );
 
   @override
@@ -109,22 +121,41 @@ extension AppColorsX on BuildContext {
   AppColors get appColors => Theme.of(this).extension<AppColors>()!;
 }
 
-/// Monospace text style for numerics — percentages, timecodes, decibels,
-/// filenames — so metrics read like readouts on audio gear.
+/// Style for numerics (percentages, timecodes, decibels, filenames): Poppins
+/// with fixed-width digits so changing values don't jitter.
 TextStyle appMono(BuildContext context, {double? fontSize, FontWeight? fontWeight, Color? color}) {
-  return GoogleFonts.ibmPlexMono(
+  return GoogleFonts.poppins(
+    fontFeatures: const [FontFeature.tabularFigures()],
     fontSize: fontSize,
     fontWeight: fontWeight ?? FontWeight.w500,
     color: color ?? Theme.of(context).colorScheme.onSurface,
   );
 }
 
+/// Paints [PageBackdrop] behind every page, keeping each platform's transition.
+class _BackdropTransitions extends PageTransitionsBuilder {
+  const _BackdropTransitions(this.inner);
+
+  final PageTransitionsBuilder inner;
+
+  @override
+  Duration get transitionDuration => inner.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => inner.reverseTransitionDuration;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => inner.delegatedTransition;
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      inner.buildTransitions(route, context, animation, secondaryAnimation, PageBackdrop(child: child));
+}
+
 /// Design tokens + Material 3 light/dark themes for EchoBug (SRS §11).
 class AppTheme {
   AppTheme._();
-
-  /// Public so the music player can derive its scheme from the brand color.
-  static const Color brandSeed = AppColors._primary;
 
   static ThemeData get light => _build(Brightness.light);
   static ThemeData get dark => _build(Brightness.dark);
@@ -133,10 +164,10 @@ class AppTheme {
     final dark = brightness == Brightness.dark;
     final tokens = dark ? AppColors.dark : AppColors.light;
 
-    final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFF8F4F0);
-    final surface = dark ? const Color(0xFF16181D) : Colors.white;
-    final text = dark ? const Color(0xFFF5F1ED) : const Color(0xFF241C16);
-    const error = Color(0xFFE5484D);
+    final bg = dark ? const Color(0xFF211F47) : const Color(0xFFFFF9EC);
+    final surface = dark ? const Color(0xFF29285A) : Colors.white;
+    final text = dark ? const Color(0xFFFFF9EC) : AppColors.ink;
+    final error = dark ? const Color(0xFFFF7A70) : const Color(0xFFC0362C);
 
     final scheme = ColorScheme(
       brightness: brightness,
@@ -144,8 +175,10 @@ class AppTheme {
       onPrimary: tokens.onPrimary,
       secondary: tokens.primary,
       onSecondary: tokens.onPrimary,
+      primaryContainer: dark ? const Color(0xFF2E4169) : const Color(0xFFEFE4C8),
+      onPrimaryContainer: text,
       error: error,
-      onError: Colors.white,
+      onError: dark ? AppColors.ink : Colors.white,
       surface: surface,
       onSurface: text,
       surfaceContainerHighest: tokens.surface2,
@@ -153,30 +186,56 @@ class AppTheme {
       onSurfaceVariant: tokens.textSecondary,
     );
 
-    final baseTextTheme = GoogleFonts.robotoFlexTextTheme(
+    final baseTextTheme = GoogleFonts.poppinsTextTheme(
       ThemeData(brightness: brightness, useMaterial3: true).textTheme,
     ).apply(bodyColor: text, displayColor: text);
+
+    final radius = BorderRadius.circular(12);
+    final shape = RoundedRectangleBorder(borderRadius: radius);
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: bg,
+      canvasColor: bg,
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final e in const PageTransitionsTheme().builders.entries) e.key: _BackdropTransitions(e.value),
+        },
+      ),
       textTheme: baseTextTheme,
       extensions: [tokens],
       appBarTheme: AppBarTheme(
-        backgroundColor: bg,
+        backgroundColor: Colors.transparent,
         foregroundColor: text,
         elevation: 0,
-        centerTitle: false,
-        titleTextStyle: baseTextTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+        scrolledUnderElevation: 0,
+        // A transparent bar would otherwise get white status icons in both themes.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarBrightness: brightness,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        ),
+        centerTitle: true,
+        titleTextStyle: baseTextTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const GradientTile(Icons.chevron_left_rounded),
+        closeButtonIconBuilder: (_) => const GradientTile(Icons.close_rounded),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: tokens.primary,
-          foregroundColor: tokens.onPrimary,
+          backgroundColor: tokens.gradientEnd,
+          foregroundColor: AppColors.ink,
           minimumSize: const Size(0, 52),
-          shape: const StadiumBorder(),
+          shape: shape,
+          backgroundBuilder: (context, states, child) => states.contains(WidgetState.disabled)
+              ? child!
+              : Ink(
+                  decoration: BoxDecoration(gradient: tokens.gradient, borderRadius: radius),
+                  child: child,
+                ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -184,11 +243,16 @@ class AppTheme {
           foregroundColor: tokens.primary,
           side: BorderSide(color: tokens.border),
           minimumSize: const Size(0, 52),
-          shape: const StadiumBorder(),
+          shape: shape,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(foregroundColor: tokens.primary),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: tokens.gradientEnd,
+        foregroundColor: AppColors.ink,
+        shape: shape,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -203,45 +267,32 @@ class AppTheme {
         filled: true,
         fillColor: tokens.surface2,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: tokens.navBackground,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: tokens.primary.withValues(alpha: 0.16),
-        indicatorShape: const StadiumBorder(),
-        height: 68,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? tokens.primary : tokens.textSecondary,
-          ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: states.contains(WidgetState.selected) ? tokens.primary : tokens.textSecondary,
-          ),
         ),
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? tokens.primary
-              : (dark ? const Color(0xFF3A3F49) : const Color(0xFFCFD6E4)),
+              : (dark ? const Color(0xFF4E5286) : const Color(0xFFD5D3E3)),
         ),
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? tokens.onPrimary : Colors.white,
+        ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: Colors.transparent,
         selectedColor: tokens.primary,
         side: BorderSide(color: tokens.border),
-        labelStyle: TextStyle(fontWeight: FontWeight.w600, color: text),
-        shape: const StadiumBorder(),
+        checkmarkColor: tokens.onPrimary,
+        labelStyle: baseTextTheme.labelLarge?.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? tokens.onPrimary : text,
+          ),
+        ),
+        shape: shape,
       ),
       dividerTheme: DividerThemeData(color: tokens.border, space: 1),
       popupMenuTheme: PopupMenuThemeData(

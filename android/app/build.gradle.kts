@@ -11,6 +11,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -59,6 +61,10 @@ android {
     // `ndk.abiFilters` on every build, which the Android Gradle Plugin refuses
     // to combine with `splits.abi.filters` ("Conflicting configuration").
     // `flutter build appbundle` is split automatically by Google Play.
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

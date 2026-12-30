@@ -119,7 +119,8 @@ class ProcessingQueueController extends Notifier<ProcessingQueueState> {
       if (ffmpegId != null) {
         await ref.read(audioProcessorProvider).cancel(ffmpegId);
       }
-      await _sub?.cancel();
+      // Not awaited: see SingleApplyController.cancel.
+      unawaited(_sub?.cancel());
       _sub = null;
       _busy = false;
       _remove(id);

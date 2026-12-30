@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/batch_progress.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/enums.dart';
@@ -66,8 +67,10 @@ class _SelectionView extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Files (${state.files.length}/${AppConstants.maxBatchFiles})',
-                style: Theme.of(context).textTheme.titleMedium),
+            Expanded(
+              child: Text('Files (${state.files.length}/${AppConstants.maxBatchFiles})',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
             TextButton.icon(
               onPressed: state.files.length >= AppConstants.maxBatchFiles ? null : controller.addFiles,
               icon: const Icon(Icons.add),
@@ -95,7 +98,7 @@ class _SelectionView extends ConsumerWidget {
         ),
         const SizedBox(height: Spacing.md),
         DropdownButtonFormField<String>(
-          initialValue: state.profileId,
+          initialValue: selected?.id,
           decoration: const InputDecoration(
             labelText: 'Background music profile',
             prefixIcon: Icon(Icons.tune),
@@ -189,7 +192,7 @@ class _Summary extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
+        GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(Spacing.md),
             child: Row(

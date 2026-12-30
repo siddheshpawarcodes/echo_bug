@@ -5,8 +5,8 @@ import 'repository_providers.dart';
 
 /// App-level Riverpod providers (SRS §9).
 ///
-/// Theme mode is derived from the persisted settings; defaults to the system
-/// theme while settings are loading or unset.
+/// Theme mode is derived from the persisted settings; defaults to dark
+/// while settings are loading or unset.
 final themeModeProvider = Provider<ThemeMode>((ref) {
-  return ref.watch(settingsStreamProvider).valueOrNull?.themeMode ?? ThemeMode.system;
+  return ref.watch(settingsStreamProvider).valueOrNull?.themeMode ?? ThemeMode.dark;
 });

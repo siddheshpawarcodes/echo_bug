@@ -63,7 +63,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (!settings.hasSeenOnboarding) {
       await ref.read(updateSettingsUseCaseProvider).call(settings.copyWith(hasSeenOnboarding: true));
     }
-    if (mounted && context.canPop()) context.pop();
+    // On first run there is no router yet; saving the flag is what moves on.
+    if (mounted && (GoRouter.maybeOf(context)?.canPop() ?? false)) context.pop();
   }
 
   void _next() {
@@ -138,10 +139,11 @@ class _SlideView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Center(
+      child: SingleChildScrollView(
       padding: const EdgeInsets.all(Spacing.xl),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 120,
@@ -150,7 +152,7 @@ class _SlideView extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: LinearGradient(colors: [colors.gradientStart, colors.gradientEnd]),
             ),
-            child: Icon(slide.icon, size: 56, color: Colors.white),
+            child: Icon(slide.icon, size: 56, color: AppColors.ink),
           ),
           const SizedBox(height: Spacing.xl),
           Text(
@@ -165,6 +167,7 @@ class _SlideView extends StatelessWidget {
             style: TextStyle(fontSize: 15, color: colors.textSecondary, height: 1.4),
           ),
         ],
+      ),
       ),
     );
   }

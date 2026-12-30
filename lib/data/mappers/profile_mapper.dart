@@ -1,3 +1,4 @@
+import '../../core/app_paths.dart';
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/background_profile.dart';
 import '../../domain/entities/enums.dart';
@@ -10,9 +11,9 @@ extension ProfileModelMapper on ProfileModel {
         id: id,
         name: name,
         description: description,
-        calibrationVoiceSamplePath: calibrationVoiceSamplePath,
-        musicFilePath: musicFilePath,
-        coverImagePath: coverImagePath,
+        calibrationVoiceSamplePath: rebasePath(calibrationVoiceSamplePath),
+        musicFilePath: rebasePath(musicFilePath),
+        coverImagePath: rebasePath(coverImagePath),
         voiceVolume: voiceVolume ?? AppConstants.defaultVoiceVolume,
         musicVolume: musicVolume,
         noiseReduction: NoiseLevel.values.fromIndex(noiseReductionLevel),

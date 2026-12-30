@@ -3,16 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/brand_widgets.dart';
+import '../../core/theme/nav_icons.dart';
 import '../features/processing/processing_queue_controller.dart';
 import 'navigation/nav_log.dart';
 import 'processing_banner.dart';
-import 'record_fab.dart';
 
 /// Bottom-navigation scaffold hosting the top-level destinations
-/// (Home, Backdrops, Library, Settings, Record) — SRS §12. Mobile-only layout.
-///
-/// Record is branch index [_recordBranchIndex] but isn't a NavigationDestination
-/// — it's reached via the center-docked [RecordFab], EchoBug's primary action.
+/// (Home, Backdrops, Record, Library, Settings) — SRS §12. Mobile-only layout.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, required this.navigationShell});
 
@@ -23,35 +22,16 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  static const _recordBranchIndex = 4;
+  /// Router branch shown at each nav position; Record (branch 4) sits in the middle.
+  static const _branches = [0, 1, 4, 2, 3];
 
   static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home_rounded),
-      label: 'Home',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.equalizer_outlined),
-      selectedIcon: Icon(Icons.equalizer_rounded),
-      label: 'Backdrops',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.library_music_outlined),
-      selectedIcon: Icon(Icons.library_music_rounded),
-      label: 'Library',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.settings_outlined),
-      selectedIcon: Icon(Icons.settings_rounded),
-      label: 'Settings',
-    ),
+    (icon: NavIcon.home, label: 'Home', color: null),
+    (icon: NavIcon.backdrops, label: 'Backdrops', color: null),
+    (icon: NavIcon.record, label: 'Record', color: AppColors.blush),
+    (icon: NavIcon.library, label: 'Library', color: null),
+    (icon: NavIcon.settings, label: 'Settings', color: null),
   ];
-
-  // The nav bar has no destination for the Record branch, so while it's
-  // active this holds the last real tab shown, keeping that tab highlighted
-  // underneath instead of forcing an out-of-range selectedIndex.
-  int _lastTabIndex = 0;
 
   /// Back exits only when pressed twice within [_exitWindow].
   static const _exitWindow = Duration(seconds: 2);
@@ -81,11 +61,6 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final currentIndex = widget.navigationShell.currentIndex;
-    if (currentIndex < _destinations.length) {
-      _lastTabIndex = currentIndex;
-    }
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -97,6 +72,8 @@ class _MainShellState extends State<MainShell> {
 
   Widget _scaffold(BuildContext context) {
     return Scaffold(
+      // Content scrolls behind the glass bar.
+      extendBody: true,
       body: Consumer(
         builder: (context, ref, _) {
           final busy = ref.watch(processingQueueProvider).isNotEmpty;
@@ -115,21 +92,14 @@ class _MainShellState extends State<MainShell> {
           );
         },
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _lastTabIndex,
-        destinations: _destinations,
-        onDestinationSelected: (index) => widget.navigationShell.goBranch(
-          index,
-          initialLocation: index == widget.navigationShell.currentIndex,
+      bottomNavigationBar: GlassNavBar(
+        items: _destinations,
+        selected: _branches.indexOf(widget.navigationShell.currentIndex),
+        onTap: (index) => widget.navigationShell.goBranch(
+          _branches[index],
+          initialLocation: _branches[index] == widget.navigationShell.currentIndex,
         ),
       ),
-      floatingActionButton: RecordFab(
-        onTap: () => widget.navigationShell.goBranch(
-          _recordBranchIndex,
-          initialLocation: _recordBranchIndex == widget.navigationShell.currentIndex,
-        ),
-      ),
-      floatingActionButtonLocation: const RecordFabLocation(),
     );
   }
 }

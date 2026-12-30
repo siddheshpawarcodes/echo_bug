@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 
+import '../../core/app_paths.dart';
 import '../../core/constants/app_constants.dart';
 
 /// Thin wrapper over the system file picker (SRS §11). Restricts selection to
@@ -7,23 +8,25 @@ import '../../core/constants/app_constants.dart';
 class FilePickService {
   const FilePickService();
 
-  Future<String?> pickAudioPath() async {
+  /// Pass [keep] when the path is going to be saved.
+  Future<String?> pickAudioPath({bool keep = false}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: AppConstants.supportedInputExtensions.toList(),
     );
     final path = result?.files.singleOrNull?.path;
-    return path;
+    return keep ? keepFile(path) : path;
   }
 
   /// Picks a JPEG/PNG image to embed as a profile's cover art (thumbnail).
   /// Returns null when the user cancels.
-  Future<String?> pickImagePath() async {
+  Future<String?> pickImagePath({bool keep = false}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: AppConstants.supportedCoverImageExtensions.toList(),
     );
-    return result?.files.singleOrNull?.path;
+    final path = result?.files.singleOrNull?.path;
+    return keep ? keepFile(path) : path;
   }
 
   /// Multi-select for batch mode (SRS §15). Returns the chosen file paths.

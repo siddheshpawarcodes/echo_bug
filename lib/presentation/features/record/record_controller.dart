@@ -106,15 +106,20 @@ class RecordController extends Notifier<RecordState> {
     );
   }
 
+  /// Renders the preview again from the take that failed to render.
+  Future<void> retryPreview() async {
+    final file = state.recordedFile;
+    if (state.phase != RecordPhase.error || file == null) return;
+    state = state.copyWith(phase: RecordPhase.rendering);
+    await _renderPreview(file);
+  }
+
   /// Discards the current capture/preview and returns to idle, keeping the
   /// selected Backdrop so the user can record again right away.
   Future<void> reRecord() async {
     await _cleanupTempFiles();
     state = state.reset();
   }
-
-  /// Same as [reRecord] — an explicit "throw this away" action.
-  Future<void> discard() => reRecord();
 
   /// Returns to idle after the take was handed to a processing run: the
   /// recording must stay on disk, only the preview render is deleted.

@@ -62,6 +62,7 @@ Profiles, settings, recent files, and processing history persist locally via Hiv
 - **FR-9** Persist profiles, preferences, recent files, settings, history.
 - **FR-10** History screen with reopen-output capability.
 - **FR-11** Settings: default folder, default format, theme, auto-open, logging, clear cache, reset.
+  - *Not built:* default export format (output mirrors the source, §3.1) and the logging toggle were removed from the UI because neither did anything. "Auto-open" opens the exported file.
 - **FR-12** Architecture must allow future batch processing (queue of N files).
 
 ### 1.5 Non-functional requirements
@@ -436,19 +437,19 @@ could be added later without touching domain/UI — but it is **not built** for 
 
 **Assembled graph (ducking ON):**
 ```
-ffmpeg -i voice.ext -stream_loop -1 -i music.ext -filter_complex "
+ffmpeg -i voice.ext -i music.ext -filter_complex "
   [0:a]highpass=f=80,afftdn=nr=20:nf=-30,
        equalizer=f=200:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.5:g=4,
        acompressor=threshold=-18dB:ratio=3:attack=5:release=60:makeup=2,
        asplit=2[v_mix][v_sc];
-  [1:a]volume=0.20[mus];
+  [1:a]aloop=loop=-1:size=2e9,volume=0.20[mus];
   [mus][v_sc]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=250[ducked];
-  [ducked][v_mix]amix=inputs=2:duration=first:dropout_transition=0[mixed];
+  [ducked][v_mix]amix=inputs=2:duration=shortest:dropout_transition=0[mixed];
   [mixed]afade=t=in:st=0:d=3,afade=t=out:st=<dur-3>:d=3,
          loudnorm=I=-16:TP=-1.5:LRA=11[out]
 " -map "[out]" <encoder-args> output_EchoBug.<ext>
 ```
-- `-stream_loop -1` loops the music; `amix=duration=first` trims to the voice length.
+- `aloop` loops the music; `amix=duration=shortest` trims to the voice length. Do not use `-stream_loop`: FFmpegKit can deadlock on it.
 - `asplit` feeds the voice both to the mix and to the side-chain key.
 - Ducking OFF ⇒ drop `sidechaincompress`, mix `[mus]` directly.
 - Music absent (profile has no music) ⇒ voice-only chain (denoise→enhance→fade→normalize).

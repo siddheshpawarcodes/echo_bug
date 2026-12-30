@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/brand_widgets.dart';
 
 /// Card for choosing the cover-art image (thumbnail) embedded into the
 /// exported audio, with a small preview plus pick/change/clear actions. Shown
@@ -28,7 +29,7 @@ class CoverImageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final path = this.path;
     final exists = path != null && File(path).existsSync();
-    return Card(
+    return GlassCard(
       child: ListTile(
         leading: _leading(context, path, exists),
         title: Text(

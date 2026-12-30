@@ -211,7 +211,7 @@ return $default(_that.defaultExportFolder,_that.defaultExportFormat,_that.themeM
 
 
 class _AppSettings implements AppSettings {
-  const _AppSettings({this.defaultExportFolder, this.defaultExportFormat = ExportFormat.mp3, this.themeMode = ThemeMode.system, this.autoOpenOutputFolder = false, this.loggingEnabled = false, this.hasSeenOnboarding = false});
+  const _AppSettings({this.defaultExportFolder, this.defaultExportFormat = ExportFormat.mp3, this.themeMode = ThemeMode.dark, this.autoOpenOutputFolder = false, this.loggingEnabled = false, this.hasSeenOnboarding = false});
   
 
 @override final  String? defaultExportFolder;

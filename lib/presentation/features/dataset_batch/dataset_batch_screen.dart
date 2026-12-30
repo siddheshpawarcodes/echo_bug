@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/di/repository_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/background_profile.dart';
 import '../../../domain/entities/dataset_batch_progress.dart';
 import '../../shared/cover_image_card.dart';
@@ -14,6 +17,10 @@ import '../../shared/navigation/navigation_guard.dart';
 import '../../shared/navigation/processing_status.dart';
 import 'dataset_batch_controller.dart';
 import 'dataset_batch_state.dart';
+
+/// Where dataset output lands, in words the user can follow.
+final _outputPlace =
+    Platform.isIOS ? 'the Files app, under EchoBug → Dataset' : 'Music/EchoBug';
 
 /// Dataset Batch Processing — select a root folder, then pair each filename
 /// suffix with its own profile (background music), and process every matching
@@ -114,7 +121,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
         Text('Dataset folder',
             style: Theme.of(context).textTheme.titleSmall),
         Spacing.xs.verticalSpace,
-        Card(
+        GlassCard(
           child: ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: Text(state.rootFolder ?? 'Select dataset folder'),
@@ -136,7 +143,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
         ),
         Spacing.sm.verticalSpace,
         if (state.entries.isEmpty)
-          Card(
+          GlassCard(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.md),
               child: Text(
@@ -181,7 +188,10 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
         _outputLocationNote(),
         Spacing.xl.verticalSpace,
         FilledButton.icon(
-          onPressed: state.canStart ? _startGuarded : null,
+          onPressed: state.canStart &&
+                  state.entries.every((e) => profiles.any((pr) => pr.id == e.profileId))
+              ? _startGuarded
+              : null,
           icon: const Icon(Icons.play_arrow),
           label: const Text('Start processing'),
         ),
@@ -214,8 +224,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
   Widget _outputLocationNote() {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Card(
-      color: scheme.surfaceContainerHighest,
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.md),
         child: Row(
@@ -231,14 +240,15 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
                       style: textTheme.labelLarge),
                   Spacing.xs.verticalSpace,
                   Text(
-                    'Processed files go to Music/EchoBug, keeping your original '
+                    'Processed files go to $_outputPlace, keeping your original '
                     'folder layout. Each file gets the "_echobug" suffix.',
                     style: textTheme.bodySmall,
                   ),
                   Spacing.xs.verticalSpace,
                   Text(
                     'e.g. music data/Amalki/Amalki_eng.m4a\n'
-                    '→ Music/EchoBug/music data/Amalki/Amalki_eng_echobug.m4a',
+                    '→ ${Platform.isIOS ? 'Dataset' : 'Music/EchoBug'}/music data/Amalki/'
+                    '${Platform.isIOS ? 'Srotas Audio/' : ''}Amalki_eng_echobug.m4a',
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -364,8 +374,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
       ('current stage', pr?.currentStage ?? '—'),
       ('last error', lastError),
     ];
-    return Card(
-      color: scheme.surfaceContainerHighest,
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.sm),
         child: Column(
@@ -416,7 +425,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
 
     return ListView(
       children: [
-        Card(
+        GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(Spacing.md),
             child: Row(
@@ -432,8 +441,8 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
         ),
         if (pr.noMatchReason != null) ...[
           Spacing.md.verticalSpace,
-          Card(
-            color: scheme.errorContainer,
+          GlassCard(
+            tint: scheme.error,
             child: Padding(
               padding: const EdgeInsets.all(Spacing.md),
               child: Row(
@@ -470,7 +479,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
               Spacing.xs.horizontalSpace,
               Expanded(
                 child: Text(
-                  'Saved to Music/EchoBug, mirroring your folder layout.',
+                  'Saved to $_outputPlace, mirroring your folder layout.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -479,7 +488,7 @@ class _DatasetBatchScreenState extends ConsumerState<DatasetBatchScreen> {
         ],
         if (pr.failures.isNotEmpty) ...[
           Spacing.md.verticalSpace,
-          Card(
+          GlassCard(
             child: ExpansionTile(
               leading: Icon(Icons.error_outline, color: scheme.error),
               title: Text('View failed files (${pr.failures.length})'),

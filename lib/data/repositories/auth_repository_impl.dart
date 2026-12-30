@@ -11,7 +11,8 @@ import '../models/user_model.dart';
 /// Hive-backed implementation of [AuthRepository] (SRS §7.3).
 ///
 /// Combines the [AuthService] OAuth flow with a single-row Hive box holding the
-/// account + its editable profile. Everything is local — no backend.
+/// account + its editable profile. Signing out moves the row to another key, so
+/// the same account gets its profile back. Everything is local — no backend.
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({required Box<UserModel> box, required AuthService service})
       : _box = box,
@@ -37,7 +38,7 @@ class AuthRepositoryImpl implements AuthRepository {
     return result.map((account) {
       // A returning user keeps the profile fields they previously edited;
       // only the Google-supplied identity is refreshed.
-      final existing = _read();
+      final existing = _read() ?? _box.get(AppConstants.signedOutUserKey)?.toEntity();
       final isSameAccount = existing != null && existing.id == account.id;
       final user = AuthUser(
         id: account.id,
@@ -52,6 +53,7 @@ class AuthRepositoryImpl implements AuthRepository {
         signedInAt: DateTime.now(),
       );
       _box.put(AppConstants.userKey, user.toModel());
+      _box.delete(AppConstants.signedOutUserKey);
       return user;
     });
   }
@@ -59,6 +61,8 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> signOut() async {
     await _service.signOut();
+    final user = _read();
+    if (user != null) await _box.put(AppConstants.signedOutUserKey, user.toModel());
     await _box.delete(AppConstants.userKey);
   }
 

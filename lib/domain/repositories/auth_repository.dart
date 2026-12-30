@@ -19,7 +19,7 @@ abstract interface class AuthRepository {
   /// returning user keeps their previously-edited profile fields.
   Future<Result<AuthUser>> signInWithGoogle();
 
-  /// Signs out and clears the stored account.
+  /// Signs out. The profile stays on the device for the next sign-in.
   Future<void> signOut();
 
   /// Persists edited profile fields for the signed-in user.

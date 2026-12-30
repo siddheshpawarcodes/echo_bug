@@ -30,7 +30,7 @@ class ForegroundTaskService {
   /// channel and renders as a meaningless blob in the notification.
   static const NotificationIcon _notificationIcon = NotificationIcon(
     metaDataName: 'notification_icon',
-    backgroundColor: Color(0xFF2E6CF6), // brand seed (AppTheme.brandSeed)
+    backgroundColor: Color(0xFFC4AB82), // the theme's sand accent
   );
 
   void _ensureInitialized() {

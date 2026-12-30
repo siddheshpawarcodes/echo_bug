@@ -53,7 +53,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final path = await ref.read(filePickServiceProvider).pickImagePath();
+    final path = await ref.read(filePickServiceProvider).pickImagePath(keep: true);
     if (path != null) setState(() => _photoPath = path);
   }
 

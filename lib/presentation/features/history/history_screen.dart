@@ -3,15 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/di/repository_providers.dart';
 import '../../../core/di/usecase_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_widgets.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../domain/entities/history_entry.dart';
 import '../../router/app_router.dart';
 import '../../shared/equalizer_bars.dart';
+import '../../shared/saved_file.dart';
 import '../../shared/theme_toggle_button.dart';
 import '../processing/processing_queue_controller.dart';
 
@@ -46,6 +47,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       setState(() => _playingId = null);
       return;
     }
+    if (reportMissingFile(context, entry.outputPath)) return;
     await _player.setFilePath(entry.outputPath);
     setState(() => _playingId = entry.id);
     await _player.play();
@@ -113,9 +115,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           final earlier = filtered.where((e) => !_isSameDay(e.date, now)).toList();
 
           return ListView(
-            // Extra bottom clearance (matches Backdrops' own FAB clearance)
-            // so the last card isn't covered by the shell's center RecordFab.
-            padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.md, Spacing.md, 100),
+            padding: EdgeInsets.fromLTRB(
+                Spacing.md, Spacing.md, Spacing.md, Spacing.lg + MediaQuery.paddingOf(context).bottom),
             children: [
               const _ProcessingSection(),
               _searchField(),
@@ -283,24 +284,16 @@ class _LibraryTile extends ConsumerWidget {
     final success = entry.status == JobStatus.success;
     final statusColor = success ? context.appColors.success : Theme.of(context).colorScheme.error;
     final displayName = entry.label ?? p.basename(entry.outputPath);
-    return GestureDetector(
+    return GlassCard(
+      margin: EdgeInsets.zero,
+      rise: 6,
       onTap: selecting
           ? onSelectToggle
           : (success ? () => context.push(Routes.player, extra: entry.id) : null),
       onLongPress: selecting ? null : onLongPress,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm + 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: selected
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: .10)
-              : Theme.of(context).cardTheme.color,
-          border: Border.all(
-            color: selected ? Theme.of(context).colorScheme.primary : context.appColors.border,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
+      tint: selected ? Theme.of(context).colorScheme.primary : null,
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm),
+      child: Row(
           children: [
             if (selecting)
               Padding(
@@ -309,7 +302,7 @@ class _LibraryTile extends ConsumerWidget {
               )
             else
               IconButton(
-                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 20),
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
@@ -362,7 +355,8 @@ class _LibraryTile extends ConsumerWidget {
               ),
             ),
             if (!selecting) ...[
-              if (success) ...[
+              // Narrow screens keep these in the More menu so the name has room.
+              if (success && !_narrow(context)) ...[
                 IconButton(
                   tooltip: 'Share',
                   icon: const Icon(Icons.ios_share_rounded, size: 17),
@@ -371,7 +365,7 @@ class _LibraryTile extends ConsumerWidget {
                   style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                       shape: const CircleBorder()),
-                  onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(entry.outputPath)])),
+                  onPressed: () => shareSavedFile(context, entry.outputPath),
                 ),
                 const SizedBox(width: 4),
                 IconButton(
@@ -399,7 +393,6 @@ class _LibraryTile extends ConsumerWidget {
             ],
           ],
         ),
-      ),
     );
   }
 
@@ -412,13 +405,34 @@ class _LibraryTile extends ConsumerWidget {
     }
   }
 
+  bool _narrow(BuildContext context) => MediaQuery.sizeOf(context).width < 380;
+
   void _openMenu(BuildContext context, WidgetRef ref) {
+    final extras = entry.status == JobStatus.success && _narrow(context);
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => SafeArea(
         child: Wrap(
           children: [
+            if (extras) ...[
+              ListTile(
+                leading: const Icon(Icons.ios_share_rounded),
+                title: const Text('Share'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  shareSavedFile(context, entry.outputPath);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.open_in_new_rounded),
+                title: const Text('Open'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(context, ref);
+                },
+              ),
+            ],
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Rename'),
