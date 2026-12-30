@@ -11,6 +11,20 @@ A Flutter audio-processing app that applies background/filter effects to audio f
 
 ---
 
+## Screenshots
+
+Taken on the iOS Simulator with sample data.
+
+| Home | Backdrops | Record |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.png" alt="Home screen" width="240"> | <img src="docs/screenshots/backdrops.png" alt="Backdrops screen" width="240"> | <img src="docs/screenshots/record.png" alt="Record screen" width="240"> |
+
+| Calibrate | Tone EQ and ducking |
+|:---:|:---:|
+| <img src="docs/screenshots/calibrate.png" alt="Calibrate screen" width="240"> | <img src="docs/screenshots/ducking.png" alt="Tone EQ and ducking screen" width="240"> |
+
+---
+
 ## Prerequisites
 
 You need these installed **before** you can run the project. Versions below match what the project is currently built against.
